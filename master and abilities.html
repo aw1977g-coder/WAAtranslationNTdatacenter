@@ -385,6 +385,13 @@ import { getFirestore, collection, doc, addDoc, setDoc, updateDoc, deleteDoc, on
   // =============================================
 
   var VERSION = 'WAA';
+
+  // The "My Study" button at the end of each chapter:
+  //   'auto'  = show it, unless the page already has its own button with the attribute data-ntg-open
+  //   true    = always show it
+  //   false   = never show it
+  var SHOW_END_BUTTON = 'auto';
+
   var COLORS = [
     { k: 'gold',   c: '#c9a86a' },
     { k: 'green',  c: '#6fb96f' },
@@ -417,14 +424,22 @@ import { getFirestore, collection, doc, addDoc, setDoc, updateDoc, deleteDoc, on
     else window.addEventListener('load', fn);
   }
 
-  onReady(function () {
-        if (window.__ntgGreekDone) return;
+  // Wait until the chapter loader has put the chapter on the page (works on GitHub and Blogger).
+  // Gives up after about 20 seconds and starts anyway, so the My Study panel still works.
+  function whenChapter(fn) {
+    if (!window.__ntgChapterPending) { fn(); return; }
+    var tries = 0;
+    var t = setInterval(function () {
+      if (!window.__ntgChapterPending || ++tries > 200) { clearInterval(t); fn(); }
+    }, 100);
+  }
+
+  onReady(function () { whenChapter(startStudy); });
+
+  function startStudy() {
     var body = document.querySelector('.post-body');
-    var dataEl = document.getElementById('greek-data');
-    if (!body || !dataEl) return;
-    var data;
-    try { data = JSON.parse(dataEl.textContent); } catch (e) { console.error('greek-data bad JSON', e); return; }
-    window.__ntgGreekDone = true;
+    var textBox = document.querySelector('.ntg-text');
+    var isChapter = !!(body && textBox);
 
     if (!document.getElementById('ntg-todo-css')) {
       var cs = document.createElement('style');
@@ -843,8 +858,9 @@ import { getFirestore, collection, doc, addDoc, setDoc, updateDoc, deleteDoc, on
       if (el) { e.preventDefault(); openPanel(); }
     });
 
-    // On chapter pages, a normal (not floating) button sits at the end of the chapter
-    if (isChapter) {
+    // Optional: a normal (not floating) button at the end of the chapter (see SHOW_END_BUTTON at the top)
+    var wantEndBtn = SHOW_END_BUTTON === 'auto' ? !document.querySelector('[data-ntg-open]') : !!SHOW_END_BUTTON;
+    if (wantEndBtn && isChapter) {
       var host = body.querySelector('.ntg-ch');
       var bar = h('div', 'ntg-endbar');
       var eb = h('button', 'ntg-endbtn', '\u2605 My Study');
@@ -988,14 +1004,24 @@ import { getFirestore, collection, doc, addDoc, setDoc, updateDoc, deleteDoc, on
       }
     }
     render();
-  });
+  }
 })();
-</script>  
+</script>
 
-<!-- 3) VERSE SHARE + GREEK POPUPS + FONT SIZE  (replace the whole old block with this one) -->
+<!-- 3) VERSE SHARE + GREEK POPUPS + FONT SIZE -->
 <script type="text/plain" id="master-classic">
 (function () {
-   function initGreek() {
+
+  // Wait until the chapter loader has put the chapter on the page (works on GitHub and Blogger).
+  function whenChapter(fn) {
+    if (!window.__ntgChapterPending) { fn(); return; }
+    var tries = 0;
+    var t = setInterval(function () {
+      if (!window.__ntgChapterPending || ++tries > 200) { clearInterval(t); fn(); }
+    }, 100);
+  }
+
+  function initGreek() {
     if (window.__ntgGreekDone) return;
     var body = document.querySelector('.post-body');
     var dataEl = document.getElementById('greek-data');
@@ -1135,7 +1161,8 @@ import { getFirestore, collection, doc, addDoc, setDoc, updateDoc, deleteDoc, on
     if (!pop.parentNode) document.body.appendChild(pop);
 
     document.addEventListener('click', function (e) {
-      if (!pop.contains(e.target) && !e.target.classList.contains('gk-w')) pop.style.display = 'none';
+      var inWord = e.target.closest ? e.target.closest('.gk-w') : null;
+      if (!pop.contains(e.target) && !inWord) pop.style.display = 'none';
     });
 
     function greekSpan(s) {
@@ -1342,9 +1369,42 @@ import { getFirestore, collection, doc, addDoc, setDoc, updateDoc, deleteDoc, on
         if (found > -1) {
           g.words = pending.concat(g.words);
           pending = [];
-          words[found].el.className = 'gk-w';
-          words[found].el.onclick = function () { show(this, g); };
-          cursor = found + 1;
+
+          // Multi-word English (e.g. "give ear"): also take the next words that match
+          var hits = [found];
+          if (toks.length > 1) {
+            var j = found + 1;
+            while (j < words.length && hits.length < toks.length &&
+                   toks.some(function (t) { return same(t, words[j].key); })) {
+              hits.push(j);
+              j++;
+            }
+          }
+
+          var firstEl = words[hits[0]].el;
+          var lastEl = words[hits[hits.length - 1]].el;
+
+          if (hits.length > 1 && firstEl.parentNode === lastEl.parentNode) {
+            // One wrapper around all matched words AND the spaces between them = one underline
+            var wrapEl = document.createElement('span');
+            wrapEl.className = 'gk-w';
+            wrapEl.onclick = function () { show(this, g); };
+            firstEl.parentNode.insertBefore(wrapEl, firstEl);
+            var node = firstEl;
+            while (node) {
+              var next = node.nextSibling;
+              wrapEl.appendChild(node);
+              if (node === lastEl) break;
+              node = next;
+            }
+          } else {
+            // Single word (or words split across different tags): mark each one
+            hits.forEach(function (idx) {
+              words[idx].el.className = 'gk-w';
+              words[idx].el.onclick = function () { show(this, g); };
+            });
+          }
+          cursor = hits[hits.length - 1] + 1;
         } else if (isArticle(g)) {
           // Article with no English word: attach to the next Greek word
           pending = pending.concat(g.words);
@@ -1385,10 +1445,6 @@ import { getFirestore, collection, doc, addDoc, setDoc, updateDoc, deleteDoc, on
 
   // ---------- verse share ----------
   function initShare() {
-    if (window.__ntgChapterPending) {
-      document.addEventListener('ntg-chapter-loaded', initShare, { once: true });
-      return;
-    }
     var body = document.querySelector('.post-body');
     if (!body) return;
     var ref = '';
@@ -1458,7 +1514,9 @@ import { getFirestore, collection, doc, addDoc, setDoc, updateDoc, deleteDoc, on
     document.addEventListener('click', function (e) {
       if (!menu.contains(e.target) && e.target.tagName !== 'SUP') menu.style.display = 'none';
     });
-    window.addEventListener('load', function () {
+
+    // Jump to #v12 style links (runs now if the page is already loaded)
+    function goHash() {
       if (!/^#v\d+$/.test(location.hash)) return;
       var el = document.getElementById(location.hash.slice(1));
       if (!el) return;
@@ -1466,15 +1524,22 @@ import { getFirestore, collection, doc, addDoc, setDoc, updateDoc, deleteDoc, on
       el.style.background = 'rgba(201,168,106,.2)';
       el.style.borderRadius = '6px';
       setTimeout(function () { el.style.background = ''; }, 3500);
-    });
+    }
+    if (document.readyState === 'complete') goHash();
+    else window.addEventListener('load', goHash);
   }
 
+  // The chapter loader calls this after the Greek JSON is on the page
   window.ntgInitGreek = initGreek;
+
+  function startAll() {
+    initGreek();                       // does nothing until the Greek JSON is on the page
+    whenChapter(initShare);            // waits for the chapter to be loaded
+  }
   if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', function () { initGreek(); initShare(); });
+    document.addEventListener('DOMContentLoaded', startAll);
   } else {
-    initGreek();
-    initShare();
+    startAll();
   }
 })();
 </script>
