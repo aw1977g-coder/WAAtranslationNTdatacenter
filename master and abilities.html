@@ -1385,6 +1385,10 @@ import { getFirestore, collection, doc, addDoc, setDoc, updateDoc, deleteDoc, on
 
   // ---------- verse share ----------
   function initShare() {
+    if (window.__ntgChapterPending) {
+      document.addEventListener('ntg-chapter-loaded', initShare, { once: true });
+      return;
+    }
     var body = document.querySelector('.post-body');
     if (!body) return;
     var ref = '';

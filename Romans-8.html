@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Romans 8</title>
+</head>
+<body>
+
+<!-- ===== MASTER LOADER (same in every chapter, never changes) ===== -->
+<script>
+(function () {
+  if (window.__ntgMasterLoaded) return;
+  window.__ntgMasterLoaded = true;
+var URL_ = 'https://aw1977g-coder.github.io/WAAtranslationNT/master%20and%20abilities.html';
+var KEY  = 'ntgMasterTest';
+  function run(m) {
+    if (m.css) {
+      var st = document.createElement('style');
+      st.id = 'nt-ch-skin';
+      st.textContent = m.css;
+      document.head.appendChild(st);
+    }
+    [['module', m.mod], ['', m.js]].forEach(function (x) {
+      if (!x[1]) return;
+      var s = document.createElement('script');
+      if (x[0]) s.type = x[0];
+      s.textContent = x[1];
+      document.head.appendChild(s);
+    });
+  }
+  var cached = null;
+  try { cached = JSON.parse(localStorage.getItem(KEY)); } catch (e) {}
+  if (cached && (cached.css || cached.js)) run(cached);
+  fetch(URL_, { cache: 'no-cache' })
+    .then(function (r) { return r.text(); })
+    .then(function (html) {
+      var d = new DOMParser().parseFromString(html, 'text/html');
+      function g(id) { var e = d.getElementById(id); return e ? e.textContent : ''; }
+      var m = { css: g('master-css'), mod: g('master-module'), js: g('master-classic') };
+      if (!m.css && !m.js) return;
+      try { localStorage.setItem(KEY, JSON.stringify(m)); } catch (e) {}
+      if (!cached) run(m);
+    })
+    .catch(function () {});
+})();
+</script>
+<!-- ===== END MASTER LOADER ===== -->
+
+<div class="post-body">
+  <div id="chapter-loader" role="status">Loading Romans 8...</div>
+</div>
+<script>
+(function () {
+  var BOOK = 'Romans';
+  var CHAPTER = '8';
+  var URLS = [
+    './NT-all-chapters.html',
+    'https://aw1977g-coder.github.io/WAAtranslationNT/NT-all-chapters.html',
+    'https://raw.githubusercontent.com/aw1977g-coder/WAAtranslationNT/main/NT-all-chapters.html'
+  ];
+
+  window.__ntgChapterPending = true;
+
+  function findChapter(html) {
+    var master = new DOMParser().parseFromString(html, 'text/html');
+    var chapters = master.querySelectorAll('.ntg-ch');
+    for (var i = 0; i < chapters.length; i++) {
+      var book = chapters[i].querySelector('.ntg-book');
+      var chapter = chapters[i].querySelector('.ntg-chapter');
+      if (
+        book &&
+        chapter &&
+        book.textContent.trim() === BOOK &&
+        chapter.textContent.trim() === 'Chapter ' + CHAPTER
+      ) {
+        return chapters[i].cloneNode(true);
+      }
+    }
+    throw new Error(BOOK + ' Chapter ' + CHAPTER + ' was not found in the master file');
+  }
+
+  function fetchMaster(index) {
+    if (index >= URLS.length) {
+      return Promise.reject(new Error('All NT-all-chapters.html sources failed'));
+    }
+    return fetch(URLS[index], { cache: 'no-cache' })
+      .then(function (response) {
+        if (!response.ok) throw new Error('HTTP ' + response.status);
+        return response.text();
+      })
+      .then(findChapter)
+      .catch(function (error) {
+        console.warn('Chapter loader: ' + URLS[index] + ' failed:', error.message || error);
+        return fetchMaster(index + 1);
+      });
+  }
+
+  window.__ntgChapterPromise = fetchMaster(0)
+    .then(function (chapter) {
+      var postBody = document.querySelector('.post-body');
+      if (!postBody) throw new Error('Chapter container .post-body was not found');
+      postBody.replaceChildren(chapter);
+      var event = document.createEvent('Event');
+      event.initEvent('ntg-chapter-loaded', true, false);
+      document.dispatchEvent(event);
+      return true;
+    })
+    .catch(function (error) {
+      var loader = document.getElementById('chapter-loader');
+      if (loader) {
+        loader.setAttribute('role', 'alert');
+        loader.textContent = 'Could not load Romans 8 from NT-all-chapters.html.';
+      }
+      console.error('Chapter loader failed:', error);
+      return false;
+    })
+    .then(function (loaded) {
+      window.__ntgChapterPending = false;
+      return loaded;
+    });
+})();
+</script>
+
+<!-- ===== GREEK JSON LOADER (only change KEY per chapter) ===== -->
+<script>
+(function () {
+  var KEY  = 'romans-8';
+  var URLS = [
+    './chaptermasterGreek.json',
+    'https://aw1977g-coder.github.io/WAAtranslationNT/chaptermasterGreek.json',
+    'https://raw.githubusercontent.com/aw1977g-coder/WAAtranslationNT/main/chaptermasterGreek.json'
+  ];
+  var VER  = 'v3'; // change this to force everyone's cache to refresh
+  var CK   = 'ntgGreek_' + VER + '_' + KEY;
+  function inject(txt, from) {
+    if (document.getElementById('greek-data')) return;
+    var s = document.createElement('script');
+    s.type = 'application/json';
+    s.id = 'greek-data';
+    s.textContent = txt;
+    document.body.appendChild(s);
+    console.log('Greek loader: data injected from ' + from + ' (' + txt.length + ' chars)');
+    var tries = 0;
+    (function go() {
+      if (window.ntgInitGreek) { window.ntgInitGreek(); console.log('Greek loader: popups started'); return; }
+      if (++tries < 100) setTimeout(go, 100);
+      else console.warn('Greek loader: master has no ntgInitGreek (old cached master? clear ntgMasterTest)');
+    })();
+  }
+  // swap ids back into whole entries
+  function expand(all, ch) {
+    var W = all.NTGreekWords || {}, out = {};
+    Object.keys(ch).forEach(function (v) {
+      out[v] = ch[v].map(function (e) {
+        if (typeof e === 'string') return W[e] || e;
+        if (Array.isArray(e) && typeof W[e[0]] === 'string') {
+          var a = e.slice(); a[0] = W[e[0]]; return a;
+        }
+        return e;
+      });
+    });
+    return out;
+  }
+  function pick(text) {
+    text = text.trim();
+    if (text.charAt(0) === '{') {
+      var all = JSON.parse(text);
+      window.NTGREEK = all;
+      var ch = (all.chapters && all.chapters[KEY]) || all[KEY];
+      return ch ? JSON.stringify(expand(all, ch)) : '';
+    }
+    var d = new DOMParser().parseFromString(text, 'text/html');
+    var e = d.getElementById(KEY);
+    return e ? e.textContent : '';
+  }
+  function ready(fn) {
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', fn);
+    else fn();
+  }
+  function fetchFrom(i) {
+    if (i >= URLS.length) { console.warn('Greek loader: all URLs failed'); return Promise.resolve(''); }
+    return fetch(URLS[i], { cache: 'no-cache' })
+      .then(function (r) {
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        return r.text();
+      })
+      .then(function (t) {
+        var j = pick(t);
+        if (!j) throw new Error('"' + KEY + '" not found in ' + URLS[i]);
+        console.log('Greek loader: loaded from ' + URLS[i]);
+        return j;
+      })
+      .catch(function (e) {
+        console.warn('Greek loader: ' + URLS[i] + ' failed:', e.message || e);
+        return fetchFrom(i + 1);
+      });
+  }
+  var cached = null;
+  try { cached = localStorage.getItem(CK); } catch (e) {}
+  function startAfterChapter() {
+    if (cached) inject(cached, 'cache');
+    fetchFrom(0).then(function (j) {
+      if (!j) return;
+      try { localStorage.setItem(CK, j); } catch (e) {}
+      if (!cached) inject(j, 'fetch');
+    });
+  }
+  ready(function () {
+    var chapterPromise = window.__ntgChapterPromise;
+    if (chapterPromise && typeof chapterPromise.then === 'function') {
+      chapterPromise.then(startAfterChapter);
+    } else {
+      startAfterChapter();
+    }
+  });
+})();
+</script>
+<!-- ===== END GREEK JSON LOADER ===== -->
+
+</body>
+</html>
