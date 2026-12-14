@@ -1,0 +1,901 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Greek Master Editor</title>
+<style>
+:root{
+  --bg:#f6f5f1; --panel:#ffffff; --ink:#1f2328; --muted:#6b7280; --line:#d9d6cc;
+  --accent:#1d4ed8; --accent-ink:#ffffff; --danger:#b42318; --chip:#eef2ff;
+  --sel:#fde68a; --over:#bfdbfe; --ok:#067647;
+}
+@media (prefers-color-scheme:dark){
+  :root{
+    --bg:#16181c; --panel:#1f2227; --ink:#e6e6e6; --muted:#9aa3af; --line:#3a3f47;
+    --accent:#6ea8fe; --accent-ink:#0b1220; --danger:#ff8a80; --chip:#262b3a;
+    --sel:#6b5b12; --over:#1e3a5f; --ok:#5fd38d;
+  }
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);
+  font:15px/1.45 "Segoe UI","Noto Sans","Helvetica Neue",Arial,sans-serif}
+header{background:var(--panel);border-bottom:1px solid var(--line);padding:10px 16px;position:sticky;top:0;z-index:5}
+h1{font-size:18px;margin:0 0 8px}
+h2{font-size:16px;margin:0 0 10px}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+#status{color:var(--muted);font-size:13px;margin-left:6px}
+#status.dirty b{color:var(--danger)}
+nav{margin-top:10px;display:flex;gap:6px}
+button,select,input,textarea{font:inherit;color:inherit}
+button{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:5px 11px;cursor:pointer}
+button:hover:not(:disabled){border-color:var(--accent)}
+button:disabled{opacity:.45;cursor:default}
+button.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+button.danger{color:var(--danger)}
+.tab{border-radius:6px 6px 0 0}
+.tab.on{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+input,select,textarea{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:6px 8px;width:100%}
+textarea{resize:vertical;font-family:"Noto Sans","Segoe UI",sans-serif}
+label{display:block;margin:0 0 10px;font-size:13px;color:var(--muted)}
+label>input,label>select,label>textarea{margin-top:3px;color:var(--ink);font-size:15px}
+main{padding:14px 16px}
+.cols{display:grid;grid-template-columns:minmax(260px,360px) 1fr;gap:16px;align-items:start}
+@media (max-width:800px){.cols{grid-template-columns:1fr}}
+.side,.mainbox{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:12px}
+.list{max-height:60vh;overflow:auto;border:1px solid var(--line);border-radius:6px;margin:8px 0}
+.rowbtn{display:block;width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);border-radius:0;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:transparent}
+.rowbtn.sel{background:var(--sel)}
+.muted{color:var(--muted);font-size:13px}
+.pager{display:flex;gap:8px;align-items:center;justify-content:space-between}
+.actions{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.row-tools{display:flex;gap:8px}
+.row-tools input{flex:1}
+#welcome{background:var(--panel);border:2px dashed var(--line);border-radius:10px;padding:36px;text-align:center}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0;min-height:60px}
+.chip{background:var(--chip);border:2px solid var(--line);border-radius:8px;padding:4px 8px;min-width:86px;max-width:150px;cursor:grab;user-select:none}
+.chip .ix{font-size:11px;color:var(--muted)}
+.chip .g{font-weight:700}
+.chip .tr{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chip .gl{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chip.sel{border-color:var(--accent);background:var(--sel)}
+.chip.over{background:var(--over);border-color:var(--accent)}
+.chip.missing{border-color:var(--danger)}
+.addbox{position:relative;margin:12px 0}
+.addrow{display:flex;gap:8px}
+.addrow select{width:auto}
+#sugg{position:absolute;left:0;right:0;top:100%;background:var(--panel);border:1px solid var(--line);
+  border-radius:6px;z-index:4;max-height:260px;overflow:auto}
+#sugg[hidden]{display:none}
+#sugg button{display:block;width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);border-radius:0}
+.result a{color:var(--accent);cursor:pointer;margin-right:10px;text-decoration:underline}
+.result{margin-top:8px;font-size:14px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<header>
+  <h1>Greek Master Editor</h1>
+  <div class="bar">
+    <button id="btnOpen" type="button">Open JSON…</button>
+    <button id="btnSave" type="button" class="primary" disabled>Save</button>
+    <button id="btnCopy" type="button" disabled>Download copy</button>
+    <button id="btnUndo" type="button" disabled>Undo</button>
+    <span id="status">No file loaded.</span>
+  </div>
+  <nav>
+    <button id="tabWords" type="button" class="tab on">1. Greek words</button>
+    <button id="tabChaps" type="button" class="tab">2. Chapters</button>
+  </nav>
+</header>
+<input type="file" id="fileInput" accept=".json,application/json" hidden>
+
+<main>
+  <div id="welcome">
+    <p><b>Open your chaptermasterGreek.json</b> to begin.</p>
+    <p class="muted">Click “Open JSON…” above, or drag the file onto this page.</p>
+  </div>
+
+  <!-- ===================== GREEK WORDS ===================== -->
+  <section id="paneWords" hidden>
+    <div class="cols">
+      <div class="side">
+        <div class="row-tools">
+          <input id="wSearch" type="search" placeholder="Search number, transliteration, gloss…">
+          <button id="wNew" type="button">+ New word</button>
+        </div>
+        <div id="wCount" class="muted" style="margin-top:6px"></div>
+        <div id="wList" class="list"></div>
+        <div class="pager">
+          <button id="wPrev" type="button">◀ Prev</button>
+          <span id="wPage" class="muted"></span>
+          <button id="wNext" type="button">Next ▶</button>
+        </div>
+      </div>
+      <div class="mainbox">
+        <h2 id="wTitle">Greek word</h2>
+        <div id="wForm" hidden>
+          <label>Key (Strong’s number, like G3056)
+            <input id="wKey" autocomplete="off" spellcheck="false">
+          </label>
+          <label>Description (the long first line)
+            <textarea id="wDesc" rows="5" spellcheck="false"></textarea>
+          </label>
+          <label>Transliteration
+            <input id="wTr" autocomplete="off" spellcheck="false">
+          </label>
+          <label>Number field (normally just the digits)
+            <input id="wNum" autocomplete="off" spellcheck="false">
+          </label>
+          <label>Gloss / meaning
+            <input id="wGloss" autocomplete="off">
+          </label>
+          <div class="actions">
+            <button id="wApply" type="button" class="primary">Apply changes</button>
+            <button id="wRevert" type="button">Revert form</button>
+            <button id="wUsed" type="button">Where used</button>
+            <button id="wDel" type="button" class="danger">Delete word</button>
+          </div>
+          <div id="wUsedBox" class="result"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== CHAPTERS ===================== -->
+  <section id="paneChaps" hidden>
+    <div class="cols">
+      <div class="side">
+        <label>Book <select id="cBook"></select></label>
+        <label>Chapter <select id="cChap"></select></label>
+        <div class="actions">
+          <button id="cAddChap" type="button">+ Chapter</button>
+          <button id="cDelChap" type="button" class="danger">Delete chapter</button>
+        </div>
+        <div class="muted">Verses</div>
+        <div id="vList" class="list"></div>
+        <div class="actions">
+          <button id="vAdd" type="button">+ Verse</button>
+          <button id="vDel" type="button" class="danger">Delete verse</button>
+        </div>
+        <button id="cCheck" type="button">Check for words missing from the list</button>
+        <div id="checkBox" class="result"></div>
+      </div>
+
+      <div class="mainbox">
+        <h2 id="vTitle">Chapters</h2>
+        <div class="muted">Click a word to select it. Drag words to reorder, or use the buttons below. Double-click a word to open it in the Greek words tab. Red outline = not in the word list.</div>
+        <div id="chips" class="chips"></div>
+
+        <div class="actions" id="chipTools">
+          <button id="tLeft" type="button">◀ Left</button>
+          <button id="tRight" type="button">Right ▶</button>
+          <button id="tStart" type="button">⇤ To start</button>
+          <button id="tEnd" type="button">To end ⇥</button>
+          <button id="tPrev" type="button">↑ To end of previous verse</button>
+          <button id="tNext" type="button">↓ To start of next verse</button>
+          <button id="tDel" type="button" class="danger">Remove</button>
+        </div>
+
+        <div class="addbox">
+          <div class="addrow">
+            <select id="insPos" title="Where the new word goes">
+              <option value="after">after selected (or at end)</option>
+              <option value="before">before selected</option>
+              <option value="start">at start</option>
+              <option value="end">at end</option>
+            </select>
+            <input id="addInput" autocomplete="off" placeholder="Add a word: type 3056 or G3056, or search a transliteration/meaning, then Enter">
+          </div>
+          <div id="sugg" hidden></div>
+        </div>
+
+        <label>Edit this verse as text (Strong’s numbers separated by spaces)
+          <textarea id="vRaw" rows="3" spellcheck="false"></textarea>
+        </label>
+        <button id="vRawApply" type="button">Apply text</button>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script>
+'use strict';
+
+/* ------------------------------------------------------------------ helpers */
+const $ = id => document.getElementById(id);
+function el(tag, attrs, ...kids){
+  const e = document.createElement(tag);
+  for (const k in (attrs || {})){
+    if (k === 'class') e.className = attrs[k];
+    else e.setAttribute(k, attrs[k]);
+  }
+  for (const c of kids){
+    if (c == null) continue;
+    e.append(c instanceof Node ? c : document.createTextNode(String(c)));
+  }
+  return e;
+}
+const wordNum = k => parseInt(k.slice(1), 10);
+const bookOf  = ck => ck.replace(/-\d+$/, '');
+const chapNum = ck => { const m = ck.match(/-(\d+)$/); return m ? +m[1] : 0; };
+function normG(t){
+  t = String(t).trim().toUpperCase();
+  if (/^\d+$/.test(t)) return 'G' + t;
+  if (/^G\d+$/.test(t)) return t;
+  return null;
+}
+
+/* ------------------------------------------------------------------ state */
+let words = null, chapters = null;
+let fileHandle = null, fileName = 'chaptermasterGreek.json';
+let dirty = false, usageCache = null, flash = '';
+const undoStack = [];
+const PAGE = 100;
+let curWord = null, newWordMode = false, wordFilter = '', wordPage = 0;
+let curChap = null, curVerse = null, selChip = -1, dragFrom = -1;
+
+/* ------------------------------------------------------------------ status / undo */
+function msg(t){
+  flash = t; updateStatus();
+  clearTimeout(msg.t);
+  msg.t = setTimeout(() => { flash = ''; updateStatus(); }, 7000);
+}
+function updateStatus(){
+  const s = $('status');
+  if (!words){ s.textContent = 'No file loaded.'; s.className = ''; return; }
+  s.className = dirty ? 'dirty' : '';
+  s.textContent = '';
+  s.append(
+    fileName + ' — ' + Object.keys(words).length + ' words, ' +
+    Object.keys(chapters).length + ' chapters — ',
+    dirty ? el('b', null, 'UNSAVED changes') : 'all saved',
+    flash ? '   ·   ' + flash : ''
+  );
+  $('btnSave').disabled = !words;
+  $('btnCopy').disabled = !words;
+  $('btnUndo').disabled = !undoStack.length;
+}
+function touch(label, undoFn){
+  undoStack.push({ label, undo: undoFn });
+  if (undoStack.length > 300) undoStack.shift();
+  dirty = true; usageCache = null;
+}
+function undo(){
+  const u = undoStack.pop();
+  if (!u) return;
+  u.undo();
+  dirty = true; usageCache = null;
+  msg('Undid: ' + u.label);
+  renderAll();
+}
+
+/* ------------------------------------------------------------------ load / save */
+function loadText(text, name){
+  let d;
+  try { d = JSON.parse(text); }
+  catch (e){ alert('That file is not valid JSON:\n' + e.message); return; }
+  if (!d || typeof d.NTGreekWords !== 'object' || typeof d.chapters !== 'object'){
+    alert('This does not look like the right file. It needs "NTGreekWords" and "chapters" at the top.');
+    return;
+  }
+  words = d.NTGreekWords; chapters = d.chapters;
+  fileName = name || fileName;
+  undoStack.length = 0; dirty = false; usageCache = null;
+  curWord = null; newWordMode = false; wordFilter = ''; wordPage = 0;
+  curChap = null; curVerse = null; selChip = -1;
+  $('wSearch').value = '';
+  $('welcome').hidden = true;
+  showTab(currentTab);
+  renderAll();
+  msg('Loaded ' + fileName);
+}
+
+async function openFile(){
+  if (window.showOpenFilePicker){
+    try {
+      const [h] = await window.showOpenFilePicker({
+        types: [{ description: 'JSON', accept: { 'application/json': ['.json'] } }]
+      });
+      const f = await h.getFile();
+      fileHandle = h;
+      loadText(await f.text(), f.name);
+      return;
+    } catch (e){
+      if (e && e.name === 'AbortError') return;
+      /* otherwise fall back to the normal file chooser */
+    }
+  }
+  $('fileInput').click();
+}
+
+/* Writes the file in the same layout your original uses:
+   one word per line, one verse per line. */
+function serialize(){
+  const L = ['{', '  "NTGreekWords": {'];
+  const wk = Object.keys(words);
+  wk.forEach((k, i) => L.push('    ' + JSON.stringify(k) + ': ' + JSON.stringify(words[k]) + (i < wk.length - 1 ? ',' : '')));
+  L.push('  },', '  "chapters": {');
+  const ck = Object.keys(chapters);
+  ck.forEach((c, ci) => {
+    L.push('    ' + JSON.stringify(c) + ': {');
+    const vk = Object.keys(chapters[c]);
+    vk.forEach((v, vi) => L.push('      ' + JSON.stringify(v) + ': ' + JSON.stringify(chapters[c][v]) + (vi < vk.length - 1 ? ',' : '')));
+    L.push('    }' + (ci < ck.length - 1 ? ',' : ''));
+  });
+  L.push('  }', '}');
+  return L.join('\n') + '\n';
+}
+
+function downloadText(text){
+  const blob = new Blob([text], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = fileName;
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+}
+
+async function save(){
+  if (!words) return;
+  const text = serialize();
+  if (fileHandle){
+    try {
+      const w = await fileHandle.createWritable();
+      await w.write(text); await w.close();
+      dirty = false; updateStatus(); msg('Saved to ' + fileName);
+      return;
+    } catch (e){
+      msg('Could not write to the file directly (' + e.message + '), so it was downloaded instead.');
+    }
+  }
+  downloadText(text);
+  dirty = false; updateStatus();
+}
+function downloadCopy(){ if (words){ downloadText(serialize()); msg('Copy downloaded.'); } }
+
+/* ------------------------------------------------------------------ tabs */
+let currentTab = 'words';
+function showTab(t){
+  currentTab = t;
+  $('tabWords').classList.toggle('on', t === 'words');
+  $('tabChaps').classList.toggle('on', t === 'chaps');
+  $('paneWords').hidden = !(words && t === 'words');
+  $('paneChaps').hidden = !(words && t === 'chaps');
+}
+
+function renderAll(){
+  if (!words) return;
+  renderWordList(); fillWordForm();
+  renderChapters();
+  updateStatus();
+}
+
+/* ------------------------------------------------------------------ usage index */
+function usage(){
+  if (usageCache) return usageCache;
+  const m = new Map();
+  for (const ck in chapters) for (const vk in chapters[ck]) for (const g of chapters[ck][vk]){
+    let a = m.get(g); if (!a){ a = new Map(); m.set(g, a); }
+    const loc = ck + ':' + vk;
+    a.set(loc, (a.get(loc) || 0) + 1);
+  }
+  usageCache = m;
+  return m;
+}
+function usageTotal(g){
+  const a = usage().get(g); if (!a) return 0;
+  let n = 0; a.forEach(v => n += v); return n;
+}
+function jumpLink(loc){
+  const [ck, vk] = loc.split(':');
+  const a = el('a', null, loc);
+  a.addEventListener('click', () => goChapter(ck, vk));
+  return a;
+}
+
+/* ================================================================== GREEK WORDS */
+function matchWord(k, q){
+  const w = words[k];
+  return k.toLowerCase().includes(q) ||
+         (w[1] || '').toLowerCase().includes(q) ||
+         (w[3] || '').toLowerCase().includes(q) ||
+         (w[0] || '').toLowerCase().includes(q);
+}
+function filteredWordKeys(){
+  const all = Object.keys(words).sort((a, b) => wordNum(a) - wordNum(b));
+  const q = wordFilter.trim().toLowerCase();
+  return q ? all.filter(k => matchWord(k, q)) : all;
+}
+
+function renderWordList(){
+  const list = filteredWordKeys();
+  const pages = Math.max(1, Math.ceil(list.length / PAGE));
+  if (wordPage >= pages) wordPage = pages - 1;
+  if (wordPage < 0) wordPage = 0;
+  const box = $('wList'); box.textContent = '';
+  list.slice(wordPage * PAGE, (wordPage + 1) * PAGE).forEach(k => {
+    const w = words[k];
+    box.append(el('button', {
+      class: 'rowbtn' + (k === curWord && !newWordMode ? ' sel' : ''),
+      type: 'button', 'data-k': k
+    }, el('b', null, k), ' ', w[1] || '', ' ', el('span', { class: 'muted' }, '— ' + (w[3] || ''))));
+  });
+  $('wCount').textContent = list.length + ' of ' + Object.keys(words).length + ' words';
+  $('wPage').textContent = 'Page ' + (wordPage + 1) + ' / ' + pages;
+  $('wPrev').disabled = wordPage <= 0;
+  $('wNext').disabled = wordPage >= pages - 1;
+}
+
+function fillWordForm(){
+  const form = $('wForm');
+  $('wUsedBox').textContent = '';
+  if (newWordMode){
+    $('wTitle').textContent = 'New word';
+    $('wKey').readOnly = false;
+    $('wKey').value = ''; $('wDesc').value = ''; $('wTr').value = ''; $('wNum').value = ''; $('wGloss').value = '';
+    $('wDel').disabled = true; $('wUsed').disabled = true;
+    form.hidden = false;
+    return;
+  }
+  if (curWord && words[curWord]){
+    const w = words[curWord];
+    $('wTitle').textContent = curWord + (w[1] ? ' — ' + w[1] : '');
+    $('wKey').readOnly = true;
+    $('wKey').value = curWord;
+    $('wDesc').value = w[0] || ''; $('wTr').value = w[1] || '';
+    $('wNum').value = w[2] || ''; $('wGloss').value = w[3] || '';
+    $('wDel').disabled = false; $('wUsed').disabled = false;
+    form.hidden = false;
+    return;
+  }
+  curWord = null;
+  $('wTitle').textContent = 'Select a word on the left, or click “+ New word”';
+  form.hidden = true;
+}
+
+function applyWord(){
+  if (newWordMode){
+    const key = normG($('wKey').value);
+    if (!key){ alert('The key must look like G3056 (or just 3056).'); return; }
+    if (words[key]){ alert(key + ' already exists. Select it in the list to edit it.'); return; }
+    const arr = [$('wDesc').value, $('wTr').value.trim(), $('wNum').value.trim() || key.slice(1), $('wGloss').value.trim()];
+    const before = Object.entries(words);
+    const entries = before.slice();
+    let idx = entries.findIndex(([k]) => wordNum(k) > wordNum(key));
+    if (idx < 0) idx = entries.length;
+    entries.splice(idx, 0, [key, arr]);
+    words = Object.fromEntries(entries);
+    touch('add word ' + key, () => { words = Object.fromEntries(before); });
+    newWordMode = false; curWord = key;
+    wordFilter = ''; $('wSearch').value = '';
+    gotoWordPage(key);
+    msg('Added ' + key);
+  } else {
+    if (!curWord) return;
+    const k = curWord, old = words[k];
+    const arr = [$('wDesc').value, $('wTr').value, $('wNum').value, $('wGloss').value];
+    if (arr.every((v, i) => v === old[i])){ msg('No changes to apply.'); return; }
+    words[k] = arr;
+    touch('edit word ' + k, () => { words[k] = old; });
+    msg('Updated ' + k);
+  }
+  renderAll();
+}
+
+function deleteWord(){
+  if (!curWord) return;
+  const k = curWord, n = usageTotal(k);
+  let q = 'Delete ' + k + ' (' + (words[k][1] || '') + ') from the word list?';
+  if (n) q += '\n\nIt is used ' + n + ' time(s) in the chapters. Those verses will keep the number, but it will show in red as “not in the word list” until you fix it.';
+  if (!confirm(q)) return;
+  const before = Object.entries(words);
+  delete words[k];
+  touch('delete word ' + k, () => { words = Object.fromEntries(before); });
+  curWord = null;
+  msg('Deleted ' + k + ' (Undo is available)');
+  renderAll();
+}
+
+function showWhereUsed(){
+  if (!curWord) return;
+  const a = usage().get(curWord), box = $('wUsedBox');
+  box.textContent = '';
+  if (!a){ box.textContent = curWord + ' is not used in any verse.'; return; }
+  const locs = [...a.entries()];
+  box.append(el('div', null, 'Used ' + usageTotal(curWord) + ' time(s) in ' + locs.length + ' verse(s):'));
+  const wrap = el('div');
+  locs.slice(0, 300).forEach(([loc, n]) => {
+    wrap.append(jumpLink(loc));
+    if (n > 1) wrap.append('(×' + n + ') ');
+  });
+  if (locs.length > 300) wrap.append('… and ' + (locs.length - 300) + ' more');
+  box.append(wrap);
+}
+
+function gotoWordPage(k){
+  const list = filteredWordKeys();
+  const i = list.indexOf(k);
+  if (i >= 0) wordPage = Math.floor(i / PAGE);
+}
+function goWord(k){
+  if (!words[k]){ alert(k + ' is not in the word list. Use “+ New word” to add it.'); return; }
+  curWord = k; newWordMode = false;
+  if (wordFilter && !matchWord(k, wordFilter.trim().toLowerCase())){ wordFilter = ''; $('wSearch').value = ''; }
+  gotoWordPage(k);
+  showTab('words'); renderWordList(); fillWordForm();
+}
+
+/* ================================================================== CHAPTERS */
+function verseKeys(){
+  return curChap && chapters[curChap]
+    ? Object.keys(chapters[curChap]).sort((a, b) => a - b) : [];
+}
+
+function renderChapters(){
+  renderChapterNav(); renderVerseList(); renderVerseEditor();
+}
+
+function renderChapterNav(){
+  const ckeys = Object.keys(chapters);
+  if (!curChap || !chapters[curChap]) curChap = ckeys[0] || null;
+  const books = [...new Set(ckeys.map(bookOf))];
+  const bsel = $('cBook'), csel = $('cChap');
+  bsel.textContent = ''; csel.textContent = '';
+  books.forEach(b => bsel.append(el('option', { value: b }, b)));
+  if (!curChap) return;
+  const curBook = bookOf(curChap);
+  bsel.value = curBook;
+  ckeys.filter(k => bookOf(k) === curBook)
+       .sort((a, b) => chapNum(a) - chapNum(b))
+       .forEach(k => csel.append(el('option', { value: k }, 'Chapter ' + chapNum(k))));
+  csel.value = curChap;
+  const vk = verseKeys();
+  if (curVerse === null || !(curVerse in chapters[curChap])) { curVerse = vk[0] || null; selChip = -1; }
+}
+
+function renderVerseList(){
+  const box = $('vList'); box.textContent = '';
+  verseKeys().forEach(v => {
+    box.append(el('button', {
+      class: 'rowbtn' + (v === curVerse ? ' sel' : ''), type: 'button', 'data-v': v
+    }, 'Verse ' + v, ' ', el('span', { class: 'muted' }, '(' + chapters[curChap][v].length + ' words)')));
+  });
+  if (!verseKeys().length) box.append(el('div', { class: 'muted', style: 'padding:8px' }, 'No verses yet. Use “+ Verse”.'));
+}
+
+function renderVerseEditor(){
+  const has = curChap && curVerse !== null && chapters[curChap] && chapters[curChap][curVerse];
+  if (!has){
+    $('vTitle').textContent = curChap ? curChap + ' (no verse selected)' : 'No chapters';
+    $('chips').textContent = ''; $('vRaw').value = '';
+    renderTools();
+    return;
+  }
+  const arr = chapters[curChap][curVerse];
+  if (selChip >= arr.length) selChip = -1;
+  $('vTitle').textContent = curChap + ':' + curVerse + '  (' + arr.length + ' words)';
+  $('vRaw').value = arr.join(' ');
+  renderChips();
+}
+
+function renderChips(){
+  const box = $('chips'); box.textContent = '';
+  const arr = chapters[curChap][curVerse];
+  arr.forEach((g, i) => {
+    const w = words[g];
+    const chip = el('div', {
+      class: 'chip' + (w ? '' : ' missing') + (i === selChip ? ' sel' : ''),
+      draggable: 'true'
+    },
+      el('div', { class: 'ix' }, String(i + 1)),
+      el('div', { class: 'g' }, g),
+      el('div', { class: 'tr' }, w ? (w[1] || '') : '(not in list)'),
+      el('div', { class: 'gl' }, w ? (w[3] || '') : '')
+    );
+    chip.title = w ? (w[1] + ' — ' + w[3]) : g + ' is not in the word list';
+    chip.addEventListener('click', () => { selChip = (selChip === i ? -1 : i); renderChips(); renderTools(); });
+    chip.addEventListener('dblclick', () => goWord(g));
+    chip.addEventListener('dragstart', e => {
+      dragFrom = i; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', String(i));
+    });
+    chip.addEventListener('dragover', e => { e.preventDefault(); chip.classList.add('over'); });
+    chip.addEventListener('dragleave', () => chip.classList.remove('over'));
+    chip.addEventListener('drop', e => {
+      e.preventDefault(); e.stopPropagation();
+      const from = dragFrom; dragFrom = -1;
+      if (from >= 0 && from !== i) moveToken(from, i);
+      else chip.classList.remove('over');
+    });
+    chip.addEventListener('dragend', () => { dragFrom = -1; });
+    box.append(chip);
+  });
+  renderTools();
+}
+
+function renderTools(){
+  const ok = curChap && curVerse !== null && chapters[curChap] && chapters[curChap][curVerse];
+  const arr = ok ? chapters[curChap][curVerse] : [];
+  const sel = selChip >= 0 && selChip < arr.length;
+  const vk = verseKeys(), vi = vk.indexOf(curVerse);
+  $('tLeft').disabled  = !sel || selChip === 0;
+  $('tRight').disabled = !sel || selChip === arr.length - 1;
+  $('tStart').disabled = !sel || selChip === 0;
+  $('tEnd').disabled   = !sel || selChip === arr.length - 1;
+  $('tPrev').disabled  = !sel || vi <= 0;
+  $('tNext').disabled  = !sel || vi < 0 || vi >= vk.length - 1;
+  $('tDel').disabled   = !sel;
+  $('vDel').disabled   = !ok;
+  $('cDelChap').disabled = !curChap;
+  $('vAdd').disabled   = !curChap;
+  $('vRawApply').disabled = !ok;
+  $('addInput').disabled  = !ok;
+  $('insPos').disabled    = !ok;
+}
+
+/* --- verse edits (arrays are always replaced, never changed in place, so undo is safe) --- */
+function setVerse(label, newArr){
+  const ck = curChap, vk = curVerse, old = chapters[ck][vk];
+  chapters[ck][vk] = newArr;
+  touch(label, () => { chapters[ck][vk] = old; });
+  renderAll();
+}
+function moveToken(from, to){
+  const arr = chapters[curChap][curVerse].slice();
+  const [item] = arr.splice(from, 1);
+  arr.splice(to, 0, item);
+  selChip = to;
+  setVerse('move ' + item, arr);
+}
+function removeSelected(){
+  if (selChip < 0) return;
+  const arr = chapters[curChap][curVerse].slice();
+  const [item] = arr.splice(selChip, 1);
+  selChip = -1;
+  setVerse('remove ' + item, arr);
+}
+function moveToVerse(direction){   /* -1 = previous verse (goes to its end), +1 = next verse (goes to its start) */
+  if (selChip < 0) return;
+  const vk = verseKeys(), vi = vk.indexOf(curVerse), ti = vi + direction;
+  if (ti < 0 || ti >= vk.length) return;
+  const ck = curChap, from = curVerse, to = vk[ti];
+  const oldFrom = chapters[ck][from], oldTo = chapters[ck][to];
+  const newFrom = oldFrom.slice(); const [item] = newFrom.splice(selChip, 1);
+  const newTo = direction < 0 ? oldTo.concat([item]) : [item].concat(oldTo);
+  chapters[ck][from] = newFrom; chapters[ck][to] = newTo;
+  touch('move ' + item + ' to verse ' + to, () => { chapters[ck][from] = oldFrom; chapters[ck][to] = oldTo; });
+  selChip = -1;
+  msg('Moved ' + item + ' to verse ' + to);
+  renderAll();
+}
+function insertToken(g){
+  const arr = chapters[curChap][curVerse].slice();
+  const mode = $('insPos').value;
+  let at;
+  if (mode === 'start') at = 0;
+  else if (mode === 'end') at = arr.length;
+  else if (mode === 'before') at = selChip >= 0 ? selChip : 0;
+  else at = selChip >= 0 ? selChip + 1 : arr.length;
+  arr.splice(at, 0, g);
+  selChip = at;
+  $('addInput').value = ''; hideSugg();
+  setVerse('add ' + g, arr);
+  $('addInput').focus();
+}
+function applyRaw(){
+  const parts = $('vRaw').value.split(/[\s,]+/).filter(Boolean);
+  const out = [], bad = [];
+  parts.forEach(p => { const g = normG(p); g ? out.push(g) : bad.push(p); });
+  if (bad.length){ alert('These are not valid Strong’s numbers:\n' + bad.join(', ')); return; }
+  const old = chapters[curChap][curVerse];
+  if (out.length === old.length && out.every((g, i) => g === old[i])){ msg('No changes to apply.'); return; }
+  selChip = -1;
+  setVerse('edit verse text', out);
+}
+
+/* --- verse / chapter add and delete --- */
+function addVerse(){
+  if (!curChap) return;
+  const vk = verseKeys();
+  const next = vk.length ? Math.max(...vk.map(Number)) + 1 : 1;
+  const ans = prompt('New verse number for ' + curChap + ':', String(next));
+  if (ans === null) return;
+  const n = parseInt(ans, 10);
+  if (!(n > 0) || String(n) !== ans.trim()){ alert('Please enter a whole number like 5.'); return; }
+  if (chapters[curChap][n]){ alert('Verse ' + n + ' already exists.'); return; }
+  const ck = curChap, old = chapters[ck];
+  chapters[ck] = Object.assign({}, old, { [n]: [] });
+  touch('add verse ' + ck + ':' + n, () => { chapters[ck] = old; });
+  curVerse = String(n); selChip = -1;
+  renderAll();
+}
+function deleteVerse(){
+  if (!curChap || curVerse === null) return;
+  const ck = curChap, vk = curVerse, n = chapters[ck][vk].length;
+  if (!confirm('Delete ' + ck + ':' + vk + (n ? ' (it has ' + n + ' words)' : '') + '?')) return;
+  const old = chapters[ck];
+  const nw = Object.assign({}, old); delete nw[vk];
+  chapters[ck] = nw;
+  touch('delete verse ' + ck + ':' + vk, () => { chapters[ck] = old; });
+  curVerse = null; selChip = -1;
+  renderAll();
+}
+function addChapter(){
+  const ans = prompt('New chapter key, like  john-3  (book name, a dash, the chapter number):', curChap ? bookOf(curChap) + '-' : '');
+  if (ans === null) return;
+  const key = ans.trim().toLowerCase().replace(/\s+/g, '-');
+  if (!/^[a-z0-9][a-z0-9-]*-\d+$/.test(key)){ alert('Use the form  book-number , for example  john-3 .'); return; }
+  if (chapters[key]){ alert(key + ' already exists.'); return; }
+  const before = Object.entries(chapters);
+  const entries = before.slice();
+  let idx = -1;
+  entries.forEach(([k], i) => { if (bookOf(k) === bookOf(key)) idx = i; });
+  idx = idx < 0 ? entries.length : idx + 1;
+  entries.splice(idx, 0, [key, { '1': [] }]);
+  chapters = Object.fromEntries(entries);
+  touch('add chapter ' + key, () => { chapters = Object.fromEntries(before); });
+  curChap = key; curVerse = '1'; selChip = -1;
+  renderAll();
+}
+function deleteChapter(){
+  if (!curChap) return;
+  const ck = curChap, nv = Object.keys(chapters[ck]).length;
+  if (!confirm('Delete the whole chapter ' + ck + ' (' + nv + ' verses)?\n\nYou can undo this right after.')) return;
+  const before = Object.entries(chapters);
+  delete chapters[ck];
+  touch('delete chapter ' + ck, () => { chapters = Object.fromEntries(before); });
+  curChap = null; curVerse = null; selChip = -1;
+  renderAll();
+}
+
+function goChapter(ck, vk){
+  if (!chapters[ck]) return;
+  curChap = ck; curVerse = vk; selChip = -1;
+  showTab('chaps'); renderChapters();
+}
+
+function checkMissing(){
+  const miss = new Map();
+  for (const ck in chapters) for (const vk in chapters[ck]) for (const g of chapters[ck][vk]){
+    if (!words[g]){
+      let a = miss.get(g); if (!a){ a = new Set(); miss.set(g, a); }
+      a.add(ck + ':' + vk);
+    }
+  }
+  const box = $('checkBox'); box.textContent = '';
+  if (!miss.size){ box.textContent = 'Every number used in the chapters is in the word list.'; return; }
+  miss.forEach((locs, g) => {
+    const row = el('div', null, el('b', null, g + ': '));
+    [...locs].slice(0, 30).forEach(l => row.append(jumpLink(l)));
+    if (locs.size > 30) row.append('… +' + (locs.size - 30) + ' more');
+    box.append(row);
+  });
+}
+
+/* --- add-word box with suggestions --- */
+function suggestions(q){
+  q = q.trim().toLowerCase();
+  if (!q) return [];
+  const out = [];
+  const g = normG(q);
+  if (g && words[g]) out.push(g);
+  for (const k of Object.keys(words)){
+    if (out.length >= 12) break;
+    if (out.includes(k)) continue;
+    const kl = k.toLowerCase(), w = words[k];
+    if (kl.startsWith(q) || kl.startsWith('g' + q) ||
+        (w[1] || '').toLowerCase().includes(q) || (w[3] || '').toLowerCase().includes(q)) out.push(k);
+  }
+  return out;
+}
+function hideSugg(){ $('sugg').hidden = true; $('sugg').textContent = ''; }
+function showSugg(){
+  const list = suggestions($('addInput').value);
+  const box = $('sugg'); box.textContent = '';
+  if (!list.length){ box.hidden = true; return; }
+  list.forEach(k => {
+    const b = el('button', { type: 'button', 'data-g': k }, el('b', null, k), ' ', words[k][1], ' ', el('span', { class: 'muted' }, '— ' + words[k][3]));
+    box.append(b);
+  });
+  box.hidden = false;
+}
+function addFromInput(){
+  const raw = $('addInput').value.trim();
+  if (!raw) return;
+  const g = normG(raw);
+  if (g){
+    if (!words[g] && !confirm(g + ' is not in the word list. Add it to the verse anyway?')) return;
+    insertToken(g); return;
+  }
+  const s = suggestions(raw);
+  if (s.length) insertToken(s[0]);
+}
+
+/* ================================================================== wiring */
+$('btnOpen').addEventListener('click', openFile);
+$('btnSave').addEventListener('click', save);
+$('btnCopy').addEventListener('click', downloadCopy);
+$('btnUndo').addEventListener('click', undo);
+$('tabWords').addEventListener('click', () => showTab('words'));
+$('tabChaps').addEventListener('click', () => { showTab('chaps'); if (words) renderChapters(); });
+
+$('fileInput').addEventListener('change', async e => {
+  const f = e.target.files[0]; if (!f) return;
+  fileHandle = null;
+  loadText(await f.text(), f.name);
+  e.target.value = '';
+});
+
+/* words */
+$('wSearch').addEventListener('input', e => { wordFilter = e.target.value; wordPage = 0; renderWordList(); });
+$('wList').addEventListener('click', e => {
+  const b = e.target.closest('.rowbtn'); if (!b) return;
+  curWord = b.dataset.k; newWordMode = false;
+  renderWordList(); fillWordForm();
+});
+$('wPrev').addEventListener('click', () => { wordPage--; renderWordList(); });
+$('wNext').addEventListener('click', () => { wordPage++; renderWordList(); });
+$('wNew').addEventListener('click', () => { if (!words) return; newWordMode = true; curWord = null; renderWordList(); fillWordForm(); $('wKey').focus(); });
+$('wApply').addEventListener('click', applyWord);
+$('wRevert').addEventListener('click', fillWordForm);
+$('wDel').addEventListener('click', deleteWord);
+$('wUsed').addEventListener('click', showWhereUsed);
+
+/* chapters */
+$('cBook').addEventListener('change', e => {
+  const first = Object.keys(chapters).filter(k => bookOf(k) === e.target.value).sort((a, b) => chapNum(a) - chapNum(b))[0];
+  curChap = first || null; curVerse = null; selChip = -1; renderChapters();
+});
+$('cChap').addEventListener('change', e => { curChap = e.target.value; curVerse = null; selChip = -1; renderChapters(); });
+$('vList').addEventListener('click', e => {
+  const b = e.target.closest('.rowbtn'); if (!b) return;
+  curVerse = b.dataset.v; selChip = -1; renderVerseList(); renderVerseEditor();
+});
+$('cAddChap').addEventListener('click', addChapter);
+$('cDelChap').addEventListener('click', deleteChapter);
+$('vAdd').addEventListener('click', addVerse);
+$('vDel').addEventListener('click', deleteVerse);
+$('cCheck').addEventListener('click', checkMissing);
+
+$('tLeft').addEventListener('click',  () => moveToken(selChip, selChip - 1));
+$('tRight').addEventListener('click', () => moveToken(selChip, selChip + 1));
+$('tStart').addEventListener('click', () => moveToken(selChip, 0));
+$('tEnd').addEventListener('click',   () => moveToken(selChip, chapters[curChap][curVerse].length - 1));
+$('tPrev').addEventListener('click',  () => moveToVerse(-1));
+$('tNext').addEventListener('click',  () => moveToVerse(+1));
+$('tDel').addEventListener('click', removeSelected);
+$('vRawApply').addEventListener('click', applyRaw);
+
+$('addInput').addEventListener('input', showSugg);
+$('addInput').addEventListener('keydown', e => {
+  if (e.key === 'Enter'){ e.preventDefault(); addFromInput(); }
+  if (e.key === 'Escape') hideSugg();
+});
+$('addInput').addEventListener('blur', () => setTimeout(hideSugg, 150));
+$('sugg').addEventListener('mousedown', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  e.preventDefault(); insertToken(b.dataset.g);
+});
+
+/* keyboard + safety */
+document.addEventListener('keydown', e => {
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's'){ e.preventDefault(); save(); return; }
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !/^(INPUT|TEXTAREA)$/.test(e.target.tagName)){
+    e.preventDefault(); undo();
+  }
+});
+window.addEventListener('beforeunload', e => { if (dirty){ e.preventDefault(); e.returnValue = ''; } });
+
+/* drag a file onto the page to open it */
+document.addEventListener('dragover', e => { if (e.dataTransfer && e.dataTransfer.types.includes('Files')) e.preventDefault(); });
+document.addEventListener('drop', async e => {
+  if (!e.dataTransfer || !e.dataTransfer.files.length) return;
+  e.preventDefault();
+  fileHandle = null;
+  const f = e.dataTransfer.files[0];
+  loadText(await f.text(), f.name);
+});
+</script>
+</body>
+</html>
