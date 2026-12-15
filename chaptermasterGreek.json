@@ -945,7 +945,6 @@
     "G998": ["βοηθός (surface) / βοηθός (lemma) [boēthos - helper] / βοηθός (root) [boēthos - helper] | Noun | 2 NT | Case: Nominative | Number: Singular | Gender: Masculine","boethos","998","helper"],
     "G999": ["βόθυνον (surface) / βόθυνος (lemma) [bothynon - pit] / βόθυνον (root) [bothynon - pit] | Noun | 1 NT | Case: Accusative | Number: Singular | Gender: Neuter","bothunos","999","pit"],
     "G1000": ["βολὴν (surface) / βολή (lemma) [bolēn - throw] / βολὴν (root) [bolēn - throw] | Noun | 1 NT | Case: Accusative | Number: Singular | Gender: Masculine","bole","1000","throw"],
-  
     "G1001": ["βολίσαντες (surface) / βολίζω (lemma) [bolisantes - sound] / βολίσαντες (root) [bolisantes - sound] | Verb | 1 NT | Tense: Aorist | Voice: Active | Mood: Participle | Case: Nominative | Number: Plural | Gender: Masculine","bolizo","1001","take soundings"],
     "G1002": ["βολίδι (surface) / βολίς (lemma) [bolidi - sounding line] / βολίς (root) [bolidi - sounding line] | Noun | 1 NT | Case: Dative | Number: Singular | Gender: Feminine","bolidi","1002","sounding line"],
     "G1003": ["Βοόζ (surface) / Βοόζ (lemma) [Booz - Boaz] / Βοόζ (root) [Booz - Boaz] | Noun | 1 NT | Case: Nominative | Number: Singular | Gender: Masculine","Booz","1003","Boaz"],
@@ -1022,8 +1021,8 @@
     "G1075": ["γενεαλογούμενος (surface) / γενεαλογέω (lemma) [genealogoumenos - reckon descent] / γενεαλογέω (root) [genealogoumenos - reckon descent] | Verb | 1 NT | Tense: Present | Voice: Passive | Mood: Participle | Case: Nominative | Number: Singular | Gender: Masculine","genealogeo","1075","list in family line"],
     "G1076": ["γενεαλογίαις (surface) / γενεαλογία (lemma) [genealogiais - family line] / γενεαλογία (root) [genealogiais - family line] | Noun | 2 NT | Case: Dative | Number: Plural | Gender: Feminine","genealogia","1076","family line"],
     "G1077": ["Γενεσίων (surface) / γενέσια (lemma) [Genesiōn - birthday celebration] / Γενεσίων (root) [Genesiōn - birthday celebration] | Noun | 1 NT | Case: Accusative | Number: Plural | Gender: Masculine","genesia","1077","birthday party"],
-    "G1078": ["γενέσεως (surface) / γένεσις (lemma) [geneseōs - family line] / γενέσεως (root) [geneseōs - family line] | Noun | 1 NT | Case: Nominative | Number: Singular | Gender: Masculine","genesis","1078","family line"],
-    "G1080": ["ἐγέννησεν (surface) / γεννάω (lemma) [egennēsen - father] / γεννάω (root) [egennēsen - father] | Verb | 97 NT | Tense: Aorist | Voice: Active | Mood: Indicative | Person: 3rd | Number: Singular","gennao","1080","give birth to"],
+    "G1078": ["γενέσεως (surface) / γένεσις (lemma) [geneseōs - family line] / γένεσις (root) [geneseōs - family line] | Noun | 5 NT | Case: Genitive | Number: Singular | Gender: Feminine","genesis","1078","family line"],
+    "G1080": ["ἐγέννησεν (surface) / γεννάω (lemma) [egennēsen - fathered] / γεννάω (root) [egennēsen - father] | Verb | 97 NT | Tense: Aorist | Voice: Active | Mood: Indicative | Person: 3rd | Number: Singular","gennao","1080","give birth to"],
     "G1081": ["Γεννήματα (surface) / γέννημα (lemma) [Gennēmata - offspring] / Γεννήματα (root) [Gennēmata - offspring] | Noun | 1 NT | Case: Accusative | Number: Singular | Gender: Feminine","gennema","1081","child"],
     "G1082": ["Γεννησαρέτ (surface) / Γεννησαρέτ (lemma) [Gennēsaret - Gennesaret] / Γεννησαρέτ (root) [Gennēsaret - Gennesaret] | Noun | 1 NT | Case: Nominative | Number: Singular | Gender: Masculine","Gennesaret","1082","Gennesaret"],
     "G1083": ["γένεσις (surface) / γέννησις (lemma) [genesis - birth] / γένεσις (root) [genesis - birth] | Noun | 1 NT | Case: Nominative | Number: Singular | Gender: Masculine","gennesis","1083","birth"],
