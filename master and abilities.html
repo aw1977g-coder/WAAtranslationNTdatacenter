@@ -115,12 +115,15 @@
   box-shadow:0 10px 26px rgba(0,0,0,.65), inset 0 1px 0 rgba(224,184,79,.12);
 }
 .ntg-ch .ntg-book{color:var(--goldtext)!important;font-size:12px;letter-spacing:6px;margin-bottom:10px;text-transform:uppercase;font-weight:bold;text-shadow:0 1px 2px rgba(0,0,0,.8)}
+/* CHANGED: works on a div or an h1 (no top margin, uses the chapter font) */
 .ntg-ch .ntg-chapter{
   color:var(--title)!important;
+  font-family:var(--font)!important;
   font-size:var(--title-size);
   font-weight:bold;
   line-height:1.1;
-  margin-bottom:10px;
+  margin:0 0 10px;
+  padding:0;
   text-shadow:0 2px 0 #000, 0 4px 14px rgba(0,0,0,.7), 0 0 28px rgba(224,184,79,.22);
 }
 .ntg-ch .ntg-subtitle{color:var(--subgold)!important;font-size:20px;font-style:italic;margin-bottom:18px;text-shadow:0 1px 3px rgba(0,0,0,.7)}
@@ -176,10 +179,11 @@
   background:linear-gradient(90deg,rgba(201,168,106,.07),rgba(201,168,106,0) 85%)!important;
 }
 
-/* section subtitles inside the chapter text (GOLD) */
-.ntg-ch .ntg-text p.ntg-heading{
+/* CHANGED: section subtitles inside the chapter text (GOLD) - works on <p> or <h2> */
+.ntg-ch .ntg-text .ntg-heading{
   position:relative;
   color:var(--subgold)!important;
+  font-family:var(--font)!important;
   font-size:15px!important;
   font-weight:bold!important;
   font-style:normal!important;
@@ -194,7 +198,7 @@
   text-shadow:0 0 14px rgba(224,184,79,.3), 0 1px 2px rgba(0,0,0,.8)!important;
 }
 /* DEPTH: small gold ornament centered on the heading line */
-.ntg-ch .ntg-text p.ntg-heading::after{
+.ntg-ch .ntg-text .ntg-heading::after{
   content:"\2726";
   position:absolute;
   left:50%;
@@ -207,7 +211,7 @@
   background:#0a0603;
   text-shadow:0 0 8px rgba(224,184,79,.5);
 }
-.ntg-ch .ntg-text p.ntg-heading:first-child{margin-top:.6em!important}
+.ntg-ch .ntg-text .ntg-heading:first-child{margin-top:.6em!important}
 
 /* red letters in the hero subtitle and key verse box */
 .ntg-ch .ntg-subtitle .jesus{color:var(--red)!important}
@@ -223,8 +227,8 @@
 
 /* BACKUP RULES: work even if the chapter is not inside .ntg-ch */
 html body span.jesus{color:#c0614f!important}
-html body p.ntg-heading,
-html body .ntg-text p.ntg-heading{
+html body .ntg-heading,
+html body .ntg-text .ntg-heading{
   color:#e0b84f!important;
   font-size:15px!important;
   font-weight:bold!important;
@@ -242,7 +246,7 @@ html body .ntg-subtitle{color:#e0b84f!important}
   .ntg-ch .ntg-key{margin:20px 14px 0!important;padding:16px!important}
   .ntg-ch .ntg-text{padding:14px 18px 24px!important}
   .ntg-ch{--title-size:40px;--body-size:17px}
-  .ntg-ch .ntg-text p.ntg-heading{font-size:13px!important;letter-spacing:2px!important}
+  .ntg-ch .ntg-text .ntg-heading{font-size:13px!important;letter-spacing:2px!important}
   .ntg-ch::after{box-shadow:inset 0 0 50px rgba(0,0,0,.6),inset 0 0 0 1px rgba(224,184,79,.14)}
 }
 
