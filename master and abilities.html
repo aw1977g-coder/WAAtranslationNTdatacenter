@@ -1417,7 +1417,7 @@ import { getFirestore, collection, doc, addDoc, setDoc, updateDoc, deleteDoc, on
               if (hit(b)) { behind = b; break; }
             }
           }
-          if (ahead > -1 && behind > -1) found = (ahead - cursor <= cursor - behind) ? ahead : behind;
+          if (ahead > -1 && behind > -1) found = (ahead - cursor < cursor - behind) ? ahead : behind;
           else found = ahead > -1 ? ahead : behind;
         }
 
