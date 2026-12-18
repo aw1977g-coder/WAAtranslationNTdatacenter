@@ -1347,7 +1347,7 @@ import { getFirestore, collection, doc, addDoc, setDoc, updateDoc, deleteDoc, on
           if (!part || /^\s+$/.test(part)) { frag.appendChild(document.createTextNode(part || '')); return; }
           var s = document.createElement('span');
           s.textContent = part;
-          words.push({ el: s, key: norm(part), used: false });   // CHANGED: used flag
+          words.push({ el: s, key: norm(part), used: false });   // used flag
           frag.appendChild(s);
         });
         node.parentNode.replaceChild(frag, node);
@@ -1365,23 +1365,53 @@ import { getFirestore, collection, doc, addDoc, setDoc, updateDoc, deleteDoc, on
           return;
         }
 
-        // CHANGED: a word that is already underlined cannot be taken again
+        // a word that is already underlined cannot be taken again
         function hit(i) {
           return !words[i].used && toks.some(function (t) { return same(t, words[i].key); });
         }
 
-        // CHANGED: an article only looks 2 words ahead (so it cannot jump past the next word, e.g. Solomon)
+        // an article only looks 2 words ahead (so it cannot jump past the next word, e.g. Solomon)
         var art = isArticle(g);
         var win = art ? 2 : 8;
         var found = -1;
-        for (var i = cursor; i < Math.min(words.length, cursor + win); i++) {
-          if (hit(i)) { found = i; break; }
+        var hits = null;
+
+        // 1) multi-word English: look for the WHOLE phrase in order first (e.g. "family line")
+        if (toks.length > 1) {
+          var phraseAt = function (i) {
+            if (i + toks.length > words.length) return false;
+            for (var k = 0; k < toks.length; k++) {
+              if (words[i + k].used || !same(toks[k], words[i + k].key)) return false;
+            }
+            return true;
+          };
+          var p0 = -1;
+          for (var a = cursor; a < Math.min(words.length, cursor + win); a++) {
+            if (phraseAt(a)) { p0 = a; break; }
+          }
+          if (p0 === -1) {
+            for (var c = 0; c < cursor; c++) {
+              if (phraseAt(c)) { p0 = c; break; }
+            }
+          }
+          if (p0 > -1) {
+            found = p0;
+            hits = [];
+            for (var q = 0; q < toks.length; q++) hits.push(p0 + q);
+          }
         }
 
-        // CHANGED: if not found ahead, look at the unused words behind the cursor
-        // (English and Greek order can differ, e.g. English "but Jesse" vs Greek "Jesse de")
-        if (found === -1 && !art) {
-          for (var b = 0; b < cursor; b++) {
+        // 2) single word (or phrase not found): look ahead
+        if (found === -1) {
+          for (var i = cursor; i < Math.min(words.length, cursor + win); i++) {
+            if (hit(i)) { found = i; break; }
+          }
+        }
+
+        // 3) look behind, but only a few words back, and never for articles or phrases
+        //    (English and Greek order can differ, e.g. English "but Jesse" vs Greek "Jesse de")
+        if (found === -1 && !art && toks.length === 1) {
+          for (var b = Math.max(0, cursor - 4); b < cursor; b++) {
             if (hit(b)) { found = b; break; }
           }
         }
@@ -1390,17 +1420,19 @@ import { getFirestore, collection, doc, addDoc, setDoc, updateDoc, deleteDoc, on
           g.words = pending.concat(g.words);
           pending = [];
 
-          // Multi-word English (e.g. "give ear"): also take the next words that match
-          var hits = [found];
-          if (toks.length > 1) {
-            var j = found + 1;
-            while (j < words.length && hits.length < toks.length && hit(j)) {
-              hits.push(j);
-              j++;
+          // old behavior for partial phrase matches (only when no full phrase was found)
+          if (!hits) {
+            hits = [found];
+            if (toks.length > 1) {
+              var j = found + 1;
+              while (j < words.length && hits.length < toks.length && hit(j)) {
+                hits.push(j);
+                j++;
+              }
             }
           }
 
-          // CHANGED: mark these words as taken
+          // mark these words as taken
           hits.forEach(function (idx) { words[idx].used = true; });
 
           var firstEl = words[hits[0]].el;
@@ -1426,7 +1458,7 @@ import { getFirestore, collection, doc, addDoc, setDoc, updateDoc, deleteDoc, on
               words[idx].el.onclick = function () { show(this, g); };
             });
           }
-          // CHANGED: the cursor never moves backward
+          // the cursor never moves backward
           cursor = Math.max(cursor, hits[hits.length - 1] + 1);
         } else if (art) {
           // Article with no English word: attach to the next Greek word
