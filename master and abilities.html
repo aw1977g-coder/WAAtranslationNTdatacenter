@@ -1404,19 +1404,21 @@ import { getFirestore, collection, doc, addDoc, setDoc, updateDoc, deleteDoc, on
           }
         }
 
-        // 2) single word (or phrase not found): look ahead
+        // 2) single word (or phrase not found): take the NEAREST match,
+        //    looking ahead (up to win words) or a few words behind (never for articles or phrases)
+        //    (e.g. the first "But" 2 words behind beats the second "But" 4 words ahead)
         if (found === -1) {
+          var ahead = -1, behind = -1;
           for (var i = cursor; i < Math.min(words.length, cursor + win); i++) {
-            if (hit(i)) { found = i; break; }
+            if (hit(i)) { ahead = i; break; }
           }
-        }
-
-        // 3) look behind, but only a few words back, and never for articles or phrases
-        //    (English and Greek order can differ, e.g. English "but Jesse" vs Greek "Jesse de")
-        if (found === -1 && !art && toks.length === 1) {
-          for (var b = Math.max(0, cursor - 4); b < cursor; b++) {
-            if (hit(b)) { found = b; break; }
+          if (!art && toks.length === 1) {
+            for (var b = cursor - 1; b >= Math.max(0, cursor - 4); b--) {
+              if (hit(b)) { behind = b; break; }
+            }
           }
+          if (ahead > -1 && behind > -1) found = (ahead - cursor <= cursor - behind) ? ahead : behind;
+          else found = ahead > -1 ? ahead : behind;
         }
 
         if (found > -1) {
