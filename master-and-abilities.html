@@ -1375,7 +1375,7 @@ import { getFirestore, collection, doc, addDoc, setDoc, updateDoc, deleteDoc, on
 
         // an article only looks 2 words ahead (so it cannot jump past the next word, e.g. Solomon)
         var art = isArticle(g);
-        var win = art ? 2 : 8;
+        var win = art ? 2 : 12;
         var found = -1;
         var hits = null;
 
@@ -1406,14 +1406,15 @@ import { getFirestore, collection, doc, addDoc, setDoc, updateDoc, deleteDoc, on
 
         // 2) single word (or phrase not found): take the NEAREST match,
         //    looking ahead (up to win words) or a few words behind (never for articles or phrases)
-        //    (e.g. the first "But" 2 words behind beats the second "But" 4 words ahead)
+        //    (e.g. the first "But" 2 words behind beats the second "But" 4 words ahead;
+        //    on a tie the word behind wins, because an earlier entry skipped it)
         if (found === -1) {
           var ahead = -1, behind = -1;
           for (var i = cursor; i < Math.min(words.length, cursor + win); i++) {
             if (hit(i)) { ahead = i; break; }
           }
           if (!art && toks.length === 1) {
-            for (var b = cursor - 1; b >= Math.max(0, cursor - 4); b--) {
+            for (var b = cursor - 1; b >= Math.max(0, cursor - 10); b--) {
               if (hit(b)) { behind = b; break; }
             }
           }
