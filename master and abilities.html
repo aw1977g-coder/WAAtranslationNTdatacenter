@@ -1,4 +1,4 @@
-<!-- 1) STYLE (Greek popup + dark chapter skin + My Study look) -->
+tion<!-- 1) STYLE (Greek popup + dark chapter skin + My Study look) -->
 <script type="text/plain" id="master-css">
 .gk-w { cursor: pointer; border-bottom: 1px dotted rgba(201,168,106,.55); }
 .gk-w:hover { background: rgba(201,168,106,.2); }
@@ -1367,7 +1367,10 @@ import { getFirestore, collection, doc, addDoc, setDoc, updateDoc, deleteDoc, on
 
         // a word that is already underlined cannot be taken again
         function hit(i) {
-          return !words[i].used && toks.some(function (t) { return same(t, words[i].key); });
+          if (words[i].used) return false;
+          if (toks.some(function (t) { return same(t, words[i].key); })) return true;
+          // "family-line" or "familyline" written as one word in the English text
+          return toks.length > 1 && same(toks.join(''), words[i].key);
         }
 
         // an article only looks 2 words ahead (so it cannot jump past the next word, e.g. Solomon)
@@ -1460,9 +1463,9 @@ import { getFirestore, collection, doc, addDoc, setDoc, updateDoc, deleteDoc, on
           }
           // the cursor never moves backward
           cursor = Math.max(cursor, hits[hits.length - 1] + 1);
-        } else if (art) {
-          // Article with no English word: attach to the next Greek word
-          pending = pending.concat(g.words);
+        } else {
+          if (art) pending = pending.concat(g.words);   // article: attach to the next Greek word
+          else console.warn('Greek NOT matched:', JSON.stringify(g.en), '| verse', sup.textContent, '| words:', words.map(function (w) { return w.key; }).join(' '));
         }
       });
     });
