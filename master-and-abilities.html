@@ -1188,7 +1188,13 @@ import { getFirestore, collection, doc, addDoc, setDoc, updateDoc, deleteDoc, on
 
     // ---------- Strong's numbers open YOUR dictionary (the GitHub file) ----------
     var DICT_URL = 'https://raw.githubusercontent.com/aw1977g-coder/WAAtranslationNTdatacenter/main/waa-greek-dictionary.json';
-    var dict = null, dictLoading = false, dictWaiters = [];
+        var dict = null, dictLoading = false, dictWaiters = [];
+
+    function addDictEntry(d, o, key) {
+      if (!o || typeof o !== 'object') return;
+      var n = parseInt(String(o.s != null ? o.s : key).replace(/\D/g, ''), 10);
+      if (n) d[n] = o;
+    }
 
     function loadDict(cb) {
       if (dict) { cb(); return; }
@@ -1202,22 +1208,31 @@ import { getFirestore, collection, doc, addDoc, setDoc, updateDoc, deleteDoc, on
         w.forEach(function (f) { f(); });
       }
       fetch(DICT_URL).then(function (r) {
-        if (!r.ok) throw new Error('bad');
+        if (!r.ok) throw new Error('HTTP ' + r.status);
         return r.text();
       }).then(function (t) {
         var d = {};
-        t.split('\n').forEach(function (ln) {
-          ln = ln.trim();
-          if (!ln) return;
-          try {
-            var o = JSON.parse(ln);
-            var n = parseInt(String(o.s).replace(/\D/g, ''), 10);
-            if (n) d[n] = o;
-          } catch (err) {}
-        });
+        var parsed = null;
+        try { parsed = JSON.parse(t); } catch (err) { parsed = null; }
+        if (Array.isArray(parsed)) {
+          parsed.forEach(function (o) { addDictEntry(d, o); });
+        } else if (parsed && typeof parsed === 'object') {
+          Object.keys(parsed).forEach(function (k) { addDictEntry(d, parsed[k], k); });
+        } else {
+          // one JSON object per line
+          t.split('\n').forEach(function (ln) {
+            ln = ln.trim();
+            if (!ln) return;
+            try { addDictEntry(d, JSON.parse(ln)); } catch (err) {}
+          });
+        }
+        if (!Object.keys(d).length) throw new Error('No entries found in the dictionary file');
         dict = d;
         flush();
-      }).catch(function () { flush(); });   // dict stays null so a later click tries again
+      }).catch(function (e) {
+        console.error('Dictionary load failed:', e);
+        flush();   // dict stays null so a later click tries again
+      });
     }
 
     function strongsLinks(s) {
