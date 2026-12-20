@@ -1016,21 +1016,6 @@ import { getFirestore, collection, doc, addDoc, setDoc, updateDoc, deleteDoc, on
 <script type="text/plain" id="master-classic">
 (function () {
 
-  // =====================================================================
-  // GREEK MATCHING SETTINGS
-  //   MATCH_MODE 'free'   = ignores word order. Every Greek word looks for its English
-  //                         word anywhere in the verse (order is only a tie-breaker).
-  //                         Works for natural reading.
-  //   MATCH_MODE 'strict' = the old left-to-right matching (best for word-for-word text).
-  //   You can also switch one page without editing this file by putting
-  //   <script>window.NTG_MATCH_MODE='strict';</script> above the loader.
-  //
-  //   SHOW_UNMATCHED true = Greek words that found no English word are not lost:
-  //                         a small "Greek +N" chip at the end of the verse opens them.
-  // =====================================================================
-  var MATCH_MODE = window.NTG_MATCH_MODE || 'free';
-  var SHOW_UNMATCHED = true;
-
   // Wait until the chapter loader has put the chapter on the page (works on GitHub and Blogger).
   function whenChapter(fn) {
     if (!window.__ntgChapterPending) { fn(); return; }
@@ -1058,17 +1043,6 @@ import { getFirestore, collection, doc, addDoc, setDoc, updateDoc, deleteDoc, on
       s: 'Strong\u2019s',
       n: 'Note'
     };
-
-    // small style for the "Greek +N" chip (the text comes from CSS, so it never ends up in copied verses)
-    if (!document.getElementById('gk-more-css')) {
-      var mc = document.createElement('style');
-      mc.id = 'gk-more-css';
-      mc.textContent = '.gk-more{display:inline-block;margin-left:8px;cursor:pointer;opacity:.5;vertical-align:middle;' +
-        'font:11px/16px Arial,sans-serif;color:#c9a86a;border:1px solid #8a6a1f;border-radius:999px;padding:0 8px;user-select:none;-webkit-user-select:none}' +
-        '.gk-more::before{content:"Greek +" attr(data-n)}' +
-        '.gk-more:hover{opacity:1;background:rgba(201,168,106,.15)}';
-      document.head.appendChild(mc);
-    }
 
     function norm(w) {
       return w.toLowerCase()
@@ -1191,7 +1165,7 @@ import { getFirestore, collection, doc, addDoc, setDoc, updateDoc, deleteDoc, on
     if (!pop.parentNode) document.body.appendChild(pop);
 
     document.addEventListener('click', function (e) {
-      var inWord = e.target.closest ? e.target.closest('.gk-w, .gk-more') : null;
+      var inWord = e.target.closest ? e.target.closest('.gk-w') : null;
       if (!pop.contains(e.target) && !inWord) pop.style.display = 'none';
     });
 
@@ -1214,7 +1188,7 @@ import { getFirestore, collection, doc, addDoc, setDoc, updateDoc, deleteDoc, on
 
     // ---------- Strong's numbers open YOUR dictionary (the GitHub file) ----------
     var DICT_URL = 'https://raw.githubusercontent.com/aw1977g-coder/WAAtranslationNTdatacenter/main/waa-greek-dictionary.json';
-    var dict = null, dictLoading = false, dictWaiters = [];
+        var dict = null, dictLoading = false, dictWaiters = [];
 
     function addDictEntry(d, o, key) {
       if (!o || typeof o !== 'object') return;
@@ -1372,19 +1346,31 @@ import { getFirestore, collection, doc, addDoc, setDoc, updateDoc, deleteDoc, on
       pop.style.top = (r.bottom + window.scrollY + 6) + 'px';
     }
 
-    // =================================================================
-    // MATCHERS
-    // Both take: words (the English words of the verse) and entries (the Greek list).
-    // Both return: results   = [{ g: entry, hits: [word positions] }]
-    //              unmatched = [Greek word objects that found no English word]
-    // =================================================================
+    body.querySelectorAll('p').forEach(function (p) {
+      var sup = p.firstElementChild;
+      if (!sup || sup.tagName !== 'SUP') return;
+      var greek = data[sup.textContent.trim()];
+      if (!greek || !greek.length) return;
 
-    // ---------- STRICT: the old left-to-right matcher ----------
-    function matchStrict(words, entries) {
-      var results = [], unmatched = [];
+      var words = [];
+      var walker = document.createTreeWalker(p, NodeFilter.SHOW_TEXT, null);
+      var nodes = [];
+      while (walker.nextNode()) if (!sup.contains(walker.currentNode)) nodes.push(walker.currentNode);
+      nodes.forEach(function (node) {
+        var frag = document.createDocumentFragment();
+        node.nodeValue.split(/(\s+)/).forEach(function (part) {
+          if (!part || /^\s+$/.test(part)) { frag.appendChild(document.createTextNode(part || '')); return; }
+          var s = document.createElement('span');
+          s.textContent = part;
+          words.push({ el: s, key: norm(part), used: false });   // used flag
+          frag.appendChild(s);
+        });
+        node.parentNode.replaceChild(frag, node);
+      });
+
       var cursor = 0;
       var pending = [];   // Greek words waiting to attach to the next matched English word
-      entries.forEach(function (raw) {
+      greek.forEach(function (raw) {
         var g = normEntry(raw);
         var toks = g.en.split(/\s+/).map(norm).filter(function (t) { return t; });
 
@@ -1435,6 +1421,8 @@ import { getFirestore, collection, doc, addDoc, setDoc, updateDoc, deleteDoc, on
 
         // 2) single word (or phrase not found): take the NEAREST match,
         //    looking ahead (up to win words) or a few words behind (never for articles or phrases)
+        //    (e.g. the first "But" 2 words behind beats the second "But" 4 words ahead;
+        //    on a tie the word behind wins, because an earlier entry skipped it)
         if (found === -1) {
           var ahead = -1, behind = -1;
           for (var i = cursor; i < Math.min(words.length, cursor + win); i++) {
@@ -1449,7 +1437,8 @@ import { getFirestore, collection, doc, addDoc, setDoc, updateDoc, deleteDoc, on
           else found = ahead > -1 ? ahead : behind;
         }
 
-        // 3) last resort: take the nearest unused match anywhere in the verse
+        // 3) last resort: nothing inside the windows, so take the nearest unused match anywhere in the verse
+        //    (handles Greek and English word order that differ a lot, e.g. "fulfill", "messenger")
         if (found === -1 && !art) {
           var bestD = 1e9;
           for (var z = 0; z < words.length; z++) {
@@ -1463,6 +1452,8 @@ import { getFirestore, collection, doc, addDoc, setDoc, updateDoc, deleteDoc, on
         if (found > -1) {
           g.words = pending.concat(g.words);
           pending = [];
+
+          // old behavior for partial phrase matches (only when no full phrase was found)
           if (!hits) {
             hits = [found];
             if (toks.length > 1) {
@@ -1473,201 +1464,40 @@ import { getFirestore, collection, doc, addDoc, setDoc, updateDoc, deleteDoc, on
               }
             }
           }
+
+          // mark these words as taken
           hits.forEach(function (idx) { words[idx].used = true; });
-          results.push({ g: g, hits: hits });
+
+          var firstEl = words[hits[0]].el;
+          var lastEl = words[hits[hits.length - 1]].el;
+
+          if (hits.length > 1 && firstEl.parentNode === lastEl.parentNode) {
+            // One wrapper around all matched words AND the spaces between them = one underline
+            var wrapEl = document.createElement('span');
+            wrapEl.className = 'gk-w';
+            wrapEl.onclick = function () { show(this, g); };
+            firstEl.parentNode.insertBefore(wrapEl, firstEl);
+            var node = firstEl;
+            while (node) {
+              var next = node.nextSibling;
+              wrapEl.appendChild(node);
+              if (node === lastEl) break;
+              node = next;
+            }
+          } else {
+            // Single word (or words split across different tags): mark each one
+            hits.forEach(function (idx) {
+              words[idx].el.className = 'gk-w';
+              words[idx].el.onclick = function () { show(this, g); };
+            });
+          }
+          // the cursor never moves backward
           cursor = Math.max(cursor, hits[hits.length - 1] + 1);
         } else {
           if (art) pending = pending.concat(g.words);   // article: attach to the next Greek word
-          else {
-            unmatched = unmatched.concat(g.words);
-            console.warn('Greek NOT matched:', JSON.stringify(g.en), '| words:', words.map(function (w) { return w.key; }).join(' '));
-          }
+          else console.warn('Greek NOT matched:', JSON.stringify(g.en), '| verse', sup.textContent, '| words:', words.map(function (w) { return w.key; }).join(' '));
         }
       });
-      if (pending.length) unmatched = unmatched.concat(pending);
-      return { results: results, unmatched: unmatched };
-    }
-
-    // ---------- FREE: order does not matter ----------
-    // The gloss (4th item of each Greek entry) can hold alternatives: "trust / believe".
-    function altList(en) {
-      return String(en || '').split(/[\/|]/).map(function (part) {
-        return part.split(/\s+/).map(norm).filter(function (t) { return t; });
-      }).filter(function (t) { return t.length; });
-    }
-
-    function matchFree(words, entries) {
-      var items = [], pend = [];
-      entries.forEach(function (raw) {
-        var g = normEntry(raw);
-        var alts = altList(g.en);
-        if (!alts.length) { pend = pend.concat(g.words); return; }   // blank English: joins the next entry
-        items.push({ g: g, alts: alts, art: isArticle(g), pre: pend, hit: null });
-        pend = [];
-      });
-
-      // every unused place in the verse where this entry's English word could be
-      function findCands(item) {
-        var out = [], seen = {};
-        function add(s, e) { if (!seen[s]) { seen[s] = 1; out.push({ s: s, e: e }); } }
-        item.alts.forEach(function (t) {
-          if (t.length < 2) return;
-          for (var i = 0; i + t.length <= words.length; i++) {
-            var ok = true;
-            for (var k = 0; k < t.length; k++) {
-              if (words[i + k].used || !same(t[k], words[i + k].key)) { ok = false; break; }
-            }
-            if (ok) add(i, i + t.length - 1);
-          }
-        });
-        if (!out.length) {
-          item.alts.forEach(function (t) {
-            function m(idx) { return !words[idx].used && t.some(function (tok) { return same(tok, words[idx].key); }); }
-            for (var i = 0; i < words.length; i++) {
-              if (!m(i)) continue;
-              var e = i;
-              while (t.length > 1 && e - i + 1 < t.length && e + 1 < words.length && m(e + 1)) e++;
-              add(i, e);
-            }
-          });
-        }
-        out.sort(function (a, b) { return a.s - b.s; });
-        return out;
-      }
-
-      // nearest already-placed Greek neighbours (in Greek order) give the soft "expected zone"
-      function zone(idx) {
-        var prev = null, next = null, j;
-        for (j = idx - 1; j >= 0; j--) if (items[j].hit) { prev = items[j].hit; break; }
-        for (j = idx + 1; j < items.length; j++) if (items[j].hit) { next = items[j].hit; break; }
-        return { prev: prev, next: next, lo: prev ? prev.e + 1 : 0, hi: next ? next.s - 1 : words.length - 1 };
-      }
-
-      function place(idx) {
-        var it = items[idx];
-        var c = findCands(it);
-        if (!c.length) return;
-        var z = zone(idx);
-        var inZone = c.filter(function (x) { return x.s >= z.lo && x.e <= z.hi; });
-        var pick = null;
-        if (it.art) {
-          // the article sits just before the word that follows it; never grab one that is far away
-          if (!inZone.length) return;
-          if (z.next) {
-            pick = inZone[inZone.length - 1];
-            if (z.next.s - pick.e > 4) return;
-          } else {
-            pick = inZone[0];
-          }
-        } else if (inZone.length) {
-          pick = inZone[0];                       // first one after the previous word
-        } else {
-          var bestD = 1e9;                        // none in the zone: take the closest one anywhere
-          c.forEach(function (x) {
-            var d = x.e < z.lo ? z.lo - x.e : x.s - z.hi;
-            if (d < bestD) { bestD = d; pick = x; }
-          });
-        }
-        if (!pick) return;
-        it.hit = pick;
-        for (var w = pick.s; w <= pick.e; w++) words[w].used = true;
-      }
-
-      // 1) words with the FEWEST possible spots go first (so they cannot be stolen), articles go last
-      var counts = items.map(function (it) { return findCands(it).length; });
-      var order = [];
-      items.forEach(function (it, i) { if (counts[i] > 0 && !it.art) order.push(i); });
-      order.sort(function (a, b) { return (counts[a] - counts[b]) || (a - b); });
-      order.forEach(place);
-
-      // 2) articles, from the end of the verse backward
-      var artIdx = [];
-      items.forEach(function (it, i) { if (it.art && counts[i] > 0) artIdx.push(i); });
-      artIdx.reverse().forEach(place);
-
-      // build the answer in Greek order
-      var results = [], unmatched = [], carry = [];
-      items.forEach(function (it) {
-        if (it.hit) {
-          it.g.words = carry.concat(it.pre, it.g.words);
-          carry = [];
-          var hs = [];
-          for (var w = it.hit.s; w <= it.hit.e; w++) hs.push(w);
-          results.push({ g: it.g, hits: hs });
-        } else if (it.art) {
-          carry = carry.concat(it.pre, it.g.words);   // article with no "the": rides along with the next word
-        } else {
-          carry = carry.concat(it.pre);
-          unmatched = unmatched.concat(it.g.words);
-          console.warn('Greek NOT matched:', JSON.stringify(it.g.en), '| words:', words.map(function (x) { return x.key; }).join(' '));
-        }
-      });
-      if (carry.length) unmatched = unmatched.concat(carry);
-      if (pend.length) unmatched = unmatched.concat(pend);
-      return { results: results, unmatched: unmatched };
-    }
-
-    body.querySelectorAll('p').forEach(function (p) {
-      var sup = p.firstElementChild;
-      if (!sup || sup.tagName !== 'SUP') return;
-      var greek = data[sup.textContent.trim()];
-      if (!greek || !greek.length) return;
-
-      var words = [];
-      var walker = document.createTreeWalker(p, NodeFilter.SHOW_TEXT, null);
-      var nodes = [];
-      while (walker.nextNode()) if (!sup.contains(walker.currentNode)) nodes.push(walker.currentNode);
-      nodes.forEach(function (node) {
-        var frag = document.createDocumentFragment();
-        node.nodeValue.split(/(\s+)/).forEach(function (part) {
-          if (!part || /^\s+$/.test(part)) { frag.appendChild(document.createTextNode(part || '')); return; }
-          var s = document.createElement('span');
-          s.textContent = part;
-          words.push({ el: s, key: norm(part), used: false });   // used flag
-          frag.appendChild(s);
-        });
-        node.parentNode.replaceChild(frag, node);
-      });
-
-      var res = MATCH_MODE === 'strict' ? matchStrict(words, greek) : matchFree(words, greek);
-
-      // underline the matched English words
-      res.results.forEach(function (r) {
-        var g = r.g, hits = r.hits;
-        var firstEl = words[hits[0]].el;
-        var lastEl = words[hits[hits.length - 1]].el;
-
-        if (hits.length > 1 && firstEl.parentNode === lastEl.parentNode) {
-          // One wrapper around all matched words AND the spaces between them = one underline
-          var wrapEl = document.createElement('span');
-          wrapEl.className = 'gk-w';
-          wrapEl.onclick = function () { show(this, g); };
-          firstEl.parentNode.insertBefore(wrapEl, firstEl);
-          var node = firstEl;
-          while (node) {
-            var next = node.nextSibling;
-            wrapEl.appendChild(node);
-            if (node === lastEl) break;
-            node = next;
-          }
-        } else {
-          // Single word (or words split across different tags): mark each one
-          hits.forEach(function (idx) {
-            words[idx].el.className = 'gk-w';
-            words[idx].el.onclick = function () { show(this, g); };
-          });
-        }
-      });
-
-      // Greek words that found no English word: one small chip at the end of the verse
-      if (SHOW_UNMATCHED && res.unmatched.length) {
-        var chip = document.createElement('span');
-        chip.className = 'gk-more';
-        chip.setAttribute('data-n', res.unmatched.length);
-        chip.title = 'Greek words in this verse that did not match an English word';
-        chip.onclick = function () { show(this, { words: res.unmatched }); };
-        p.appendChild(chip);
-      }
     });
   }
 
@@ -1801,4 +1631,3 @@ import { getFirestore, collection, doc, addDoc, setDoc, updateDoc, deleteDoc, on
   }
 })();
 </script>
-
