@@ -1187,14 +1187,8 @@ import { getFirestore, collection, doc, addDoc, setDoc, updateDoc, deleteDoc, on
     }
 
     // ---------- Strong's numbers open YOUR dictionary (the GitHub file) ----------
-    var DICT_URL = 'https://raw.githubusercontent.com/aw1977g-coder/WAAtranslationNTdatacenter/main/waa-greek-dictionary.json';
-        var dict = null, dictLoading = false, dictWaiters = [];
-
-    function addDictEntry(d, o, key) {
-      if (!o || typeof o !== 'object') return;
-      var n = parseInt(String(o.s != null ? o.s : key).replace(/\D/g, ''), 10);
-      if (n) d[n] = o;
-    }
+    var DICT_URL = 'https://raw.githubusercontent.com/aw1977g-coder/WAAtranslationNTdatacenter/main/waa%20greek%20dictionary.json';
+    var dict = null, dictLoading = false, dictWaiters = [];
 
     function loadDict(cb) {
       if (dict) { cb(); return; }
@@ -1208,31 +1202,22 @@ import { getFirestore, collection, doc, addDoc, setDoc, updateDoc, deleteDoc, on
         w.forEach(function (f) { f(); });
       }
       fetch(DICT_URL).then(function (r) {
-        if (!r.ok) throw new Error('HTTP ' + r.status);
+        if (!r.ok) throw new Error('bad');
         return r.text();
       }).then(function (t) {
         var d = {};
-        var parsed = null;
-        try { parsed = JSON.parse(t); } catch (err) { parsed = null; }
-        if (Array.isArray(parsed)) {
-          parsed.forEach(function (o) { addDictEntry(d, o); });
-        } else if (parsed && typeof parsed === 'object') {
-          Object.keys(parsed).forEach(function (k) { addDictEntry(d, parsed[k], k); });
-        } else {
-          // one JSON object per line
-          t.split('\n').forEach(function (ln) {
-            ln = ln.trim();
-            if (!ln) return;
-            try { addDictEntry(d, JSON.parse(ln)); } catch (err) {}
-          });
-        }
-        if (!Object.keys(d).length) throw new Error('No entries found in the dictionary file');
+        t.split('\n').forEach(function (ln) {
+          ln = ln.trim();
+          if (!ln) return;
+          try {
+            var o = JSON.parse(ln);
+            var n = parseInt(String(o.s).replace(/\D/g, ''), 10);
+            if (n) d[n] = o;
+          } catch (err) {}
+        });
         dict = d;
         flush();
-      }).catch(function (e) {
-        console.error('Dictionary load failed:', e);
-        flush();   // dict stays null so a later click tries again
-      });
+      }).catch(function () { flush(); });   // dict stays null so a later click tries again
     }
 
     function strongsLinks(s) {
@@ -1362,7 +1347,7 @@ import { getFirestore, collection, doc, addDoc, setDoc, updateDoc, deleteDoc, on
           if (!part || /^\s+$/.test(part)) { frag.appendChild(document.createTextNode(part || '')); return; }
           var s = document.createElement('span');
           s.textContent = part;
-          words.push({ el: s, key: norm(part), used: false });   // used flag
+          words.push({ el: s, key: norm(part) });
           frag.appendChild(s);
         });
         node.parentNode.replaceChild(frag, node);
@@ -1380,93 +1365,25 @@ import { getFirestore, collection, doc, addDoc, setDoc, updateDoc, deleteDoc, on
           return;
         }
 
-        // a word that is already underlined cannot be taken again
-        function hit(i) {
-          if (words[i].used) return false;
-          if (toks.some(function (t) { return same(t, words[i].key); })) return true;
-          // "family-line" or "familyline" written as one word in the English text
-          return toks.length > 1 && same(toks.join(''), words[i].key);
-        }
-
-        // an article only looks 2 words ahead (so it cannot jump past the next word, e.g. Solomon)
-        var art = isArticle(g);
-        var win = art ? 2 : 12;
         var found = -1;
-        var hits = null;
-
-        // 1) multi-word English: look for the WHOLE phrase in order first (e.g. "family line")
-        if (toks.length > 1) {
-          var phraseAt = function (i) {
-            if (i + toks.length > words.length) return false;
-            for (var k = 0; k < toks.length; k++) {
-              if (words[i + k].used || !same(toks[k], words[i + k].key)) return false;
-            }
-            return true;
-          };
-          var p0 = -1;
-          for (var a = cursor; a < Math.min(words.length, cursor + win); a++) {
-            if (phraseAt(a)) { p0 = a; break; }
-          }
-          if (p0 === -1) {
-            for (var c = 0; c < cursor; c++) {
-              if (phraseAt(c)) { p0 = c; break; }
-            }
-          }
-          if (p0 > -1) {
-            found = p0;
-            hits = [];
-            for (var q = 0; q < toks.length; q++) hits.push(p0 + q);
-          }
-        }
-
-        // 2) single word (or phrase not found): take the NEAREST match,
-        //    looking ahead (up to win words) or a few words behind (never for articles or phrases)
-        //    (e.g. the first "But" 2 words behind beats the second "But" 4 words ahead;
-        //    on a tie the word behind wins, because an earlier entry skipped it)
-        if (found === -1) {
-          var ahead = -1, behind = -1;
-          for (var i = cursor; i < Math.min(words.length, cursor + win); i++) {
-            if (hit(i)) { ahead = i; break; }
-          }
-          if (!art && toks.length === 1) {
-            for (var b = cursor - 1; b >= Math.max(0, cursor - 10); b--) {
-              if (hit(b)) { behind = b; break; }
-            }
-          }
-          if (ahead > -1 && behind > -1) found = (ahead - cursor < cursor - behind) ? ahead : behind;
-          else found = ahead > -1 ? ahead : behind;
-        }
-
-        // 3) last resort: nothing inside the windows, so take the nearest unused match anywhere in the verse
-        //    (handles Greek and English word order that differ a lot, e.g. "fulfill", "messenger")
-        if (found === -1 && !art) {
-          var bestD = 1e9;
-          for (var z = 0; z < words.length; z++) {
-            if (hit(z)) {
-              var dz = z >= cursor ? z - cursor : cursor - z - 0.5;
-              if (dz < bestD) { bestD = dz; found = z; }
-            }
-          }
+        for (var i = cursor; i < Math.min(words.length, cursor + 8); i++) {
+          if (toks.some(function (t) { return same(t, words[i].key); })) { found = i; break; }
         }
 
         if (found > -1) {
           g.words = pending.concat(g.words);
           pending = [];
 
-          // old behavior for partial phrase matches (only when no full phrase was found)
-          if (!hits) {
-            hits = [found];
-            if (toks.length > 1) {
-              var j = found + 1;
-              while (j < words.length && hits.length < toks.length && hit(j)) {
-                hits.push(j);
-                j++;
-              }
+          // Multi-word English (e.g. "give ear"): also take the next words that match
+          var hits = [found];
+          if (toks.length > 1) {
+            var j = found + 1;
+            while (j < words.length && hits.length < toks.length &&
+                   toks.some(function (t) { return same(t, words[j].key); })) {
+              hits.push(j);
+              j++;
             }
           }
-
-          // mark these words as taken
-          hits.forEach(function (idx) { words[idx].used = true; });
 
           var firstEl = words[hits[0]].el;
           var lastEl = words[hits[hits.length - 1]].el;
@@ -1491,11 +1408,10 @@ import { getFirestore, collection, doc, addDoc, setDoc, updateDoc, deleteDoc, on
               words[idx].el.onclick = function () { show(this, g); };
             });
           }
-          // the cursor never moves backward
-          cursor = Math.max(cursor, hits[hits.length - 1] + 1);
-        } else {
-          if (art) pending = pending.concat(g.words);   // article: attach to the next Greek word
-          else console.warn('Greek NOT matched:', JSON.stringify(g.en), '| verse', sup.textContent, '| words:', words.map(function (w) { return w.key; }).join(' '));
+          cursor = hits[hits.length - 1] + 1;
+        } else if (isArticle(g)) {
+          // Article with no English word: attach to the next Greek word
+          pending = pending.concat(g.words);
         }
       });
     });
@@ -1631,3 +1547,5 @@ import { getFirestore, collection, doc, addDoc, setDoc, updateDoc, deleteDoc, on
   }
 })();
 </script>
+
+
