@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WAA JSON Editor</title>
+<style>
+:root{--bg:#1d1c1a;--panel:#27251f;--line:#3d3a31;--ink:#ece6d6;--dim:#9b9580;--gold:#d4a94a;--gold-d:#8a6d27;--ok:#8fc48a;--warn:#e0b25c;--bad:#e27d6e;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 Georgia,"Times New Roman",serif}
+header{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:12px 16px;border-bottom:1px solid var(--line);background:var(--panel);position:sticky;top:0;z-index:5}
+h1{font-size:18px;margin:0 8px 0 0;color:var(--gold);font-weight:600}
+button{font:inherit;font-size:14px;background:#33302a;color:var(--ink);border:1px solid var(--line);border-radius:4px;padding:6px 12px;cursor:pointer}
+button:hover:not(:disabled){border-color:var(--gold)}
+button:disabled{opacity:.4;cursor:default}
+button.primary{background:var(--gold);color:#1d1c1a;border-color:var(--gold);font-weight:600}
+button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px solid var(--gold);outline-offset:1px}
+#file{color:var(--dim);font-size:13px}
+#status{margin-left:auto;font-size:13px;color:var(--dim);text-align:right}
+#status.dirty{color:var(--warn)}
+main{display:grid;grid-template-columns:minmax(300px,1fr) minmax(340px,1.2fr);gap:16px;padding:16px}
+@media(max-width:860px){main{grid-template-columns:1fr}}
+section{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:12px;min-width:0}
+h2{font-size:15px;margin:0 0 8px;color:var(--gold);font-weight:600}
+input[type=text],textarea,select{width:100%;background:#1a1916;color:var(--ink);border:1px solid var(--line);border-radius:4px;padding:6px 8px;font:inherit;font-size:14px}
+textarea{font-family:Consolas,Menlo,monospace;font-size:12.5px;resize:vertical}
+label{display:block;font-size:13px;color:var(--dim);margin:8px 0 3px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+#list{max-height:68vh;overflow:auto;margin-top:8px;border-top:1px solid var(--line)}
+.item{display:grid;grid-template-columns:70px 1fr 1fr;gap:8px;padding:5px 4px;border-bottom:1px solid var(--line);cursor:pointer;font-size:14px}
+.item:hover{background:#322f27}
+.item .k{color:var(--gold);font-family:Consolas,monospace;font-size:13px}
+.item .g{color:var(--ink)}
+.item .l{color:var(--dim)}
+.tabs{display:flex;gap:4px;margin-bottom:10px;border-bottom:1px solid var(--line)}
+.tab{border:0;border-bottom:2px solid transparent;border-radius:0;background:none;padding:6px 10px}
+.tab.on{border-bottom-color:var(--gold);color:var(--gold)}
+.pane{display:none}.pane.on{display:block}
+.msg{font-size:13px;margin-top:6px;min-height:18px}
+.ok{color:var(--ok)}.warn{color:var(--warn)}.bad{color:var(--bad)}
+table{width:100%;border-collapse:collapse;font-size:13px;margin-top:8px}
+th,td{text-align:left;padding:4px 6px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--dim);font-weight:400}
+td.k{font-family:Consolas,monospace;color:var(--gold);white-space:nowrap}
+.tag{font-size:12px;padding:1px 6px;border-radius:3px;border:1px solid var(--line)}
+.tag.new{color:var(--ok);border-color:var(--ok)}.tag.rep{color:var(--warn);border-color:var(--warn)}.tag.skip,.tag.err{color:var(--bad);border-color:var(--bad)}
+.chips{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
+.chip{font-family:Consolas,monospace;font-size:12px;padding:2px 6px;background:#1a1916;border:1px solid var(--line);border-radius:3px;cursor:pointer}
+.chip:hover{border-color:var(--gold)}
+small{color:var(--dim)}
+</style>
+</head>
+<body>
+<header>
+  <h1>WAA Gloss Editor</h1>
+  <button id="openBtn" class="primary">Browse for JSON…</button>
+  <span id="file">No file open</span>
+  <button id="undoBtn" disabled>Undo last apply</button>
+  <button id="saveBtn" disabled>Save to file</button>
+  <button id="dlBtn" disabled>Download copy</button>
+  <span id="status"></span>
+</header>
+<input type="file" id="fallback" accept=".json,application/json" hidden>
+
+<main>
+  <section>
+    <h2>Dictionary <small id="count"></small></h2>
+    <input type="text" id="q" placeholder="Search G number, Greek, transliteration or gloss" disabled>
+    <div id="list"></div>
+  </section>
+
+  <section>
+    <div class="tabs" role="tablist">
+      <button class="tab on" data-t="one">Add or change one</button>
+      <button class="tab" data-t="many">Paste many</button>
+      <button class="tab" data-t="staged">Staged <span id="nStaged">(0)</span></button>
+      <button class="tab" data-t="missing">Missing in chapters <span id="nMiss"></span></button>
+    </div>
+
+    <div class="pane on" id="p-one">
+      <label for="fKey">Strong's key (G1080, or G1080-2 for a variant)</label>
+      <input type="text" id="fKey" placeholder="G1234">
+      <label for="fInfo">Info line (surface / lemma / root | part of speech | count | parsing)</label>
+      <textarea id="fInfo" rows="3"></textarea>
+      <div class="row">
+        <div style="flex:1;min-width:140px"><label for="fTr">Transliteration</label><input type="text" id="fTr"></div>
+        <div style="flex:1;min-width:140px"><label for="fGloss">Gloss</label><input type="text" id="fGloss"></div>
+      </div>
+      <div class="row" style="margin-top:10px">
+        <button id="stageOne" class="primary">Stage entry</button>
+        <button id="clearOne">Clear</button>
+      </div>
+      <div class="msg" id="msgOne"></div>
+      <small>Click any row in the dictionary to load it here and change its gloss. The number in the entry is filled from the key.</small>
+    </div>
+
+    <div class="pane" id="p-many">
+      <label for="bulk">Paste entries, one per line, in the same format as the file:<br><code>"G1234": ["info line","translit","1234","gloss"],</code></label>
+      <textarea id="bulk" rows="10" spellcheck="false"></textarea>
+      <div class="row" style="margin-top:8px">
+        <label style="margin:0" for="onDup">If the key already exists:</label>
+        <select id="onDup" style="width:auto"><option value="skip">Skip it</option><option value="replace">Replace it</option></select>
+        <button id="stageMany" class="primary">Check and stage</button>
+      </div>
+      <div class="msg" id="msgMany"></div>
+      <div id="bulkReport"></div>
+    </div>
+
+    <div class="pane" id="p-staged">
+      <div id="stagedBox"></div>
+      <div class="row" style="margin-top:10px">
+        <button id="applyBtn" class="primary" disabled>Apply to file</button>
+        <button id="clearStaged" disabled>Clear staged</button>
+      </div>
+      <div class="msg" id="msgStaged"></div>
+      <small>Apply changes the open copy. Then use Save to file to write them to the JSON on disk.</small>
+    </div>
+
+    <div class="pane" id="p-missing">
+      <div id="missBox"><small>Open a file first.</small></div>
+    </div>
+  </section>
+</main>
+
+<script>
+// ==CORE==
+const keyRe = /^G(\d+)(?:-(\d+))?$/;
+function sortVal(k){const m=keyRe.exec(k);return m?[+m[1],m[2]?+m[2]:0]:[Infinity,0];}
+function cmpKey(a,b){const x=sortVal(a),y=sortVal(b);return x[0]-y[0]||x[1]-y[1]||(a<b?-1:a>b?1:0);}
+
+function parseFile(text){
+  const eol=text.includes('\r\n')?'\r\n':'\n';
+  const lines=text.split(eol);
+  const start=lines.findIndex(l=>/^\s*"NTGreekWords"\s*:\s*\{/.test(l));
+  if(start<0) throw new Error('Could not find the "NTGreekWords" section.');
+  const entries=[];let first=-1,last=-1,indent='    ';
+  const lineRe=/^(\s*)"(G[^"]+)"\s*:\s*(\[.*\])\s*,?\s*$/;
+  let i=start+1;
+  for(;i<lines.length;i++){
+    if(/^\s*\}\s*,?\s*$/.test(lines[i])) break;
+    const m=lineRe.exec(lines[i]);
+    if(!m) { if(lines[i].trim()==='') continue; throw new Error('Unrecognised line '+(i+1)+' in NTGreekWords.'); }
+    if(first<0){first=i;indent=m[1];}
+    last=i;
+    entries.push({key:m[2],raw:lines[i].replace(/\s*,\s*$/,''),arr:JSON.parse(m[3])});
+  }
+  if(first<0) throw new Error('NTGreekWords has no entries.');
+  const chIdx=lines.findIndex(l=>/^\s*"chapters"\s*:/.test(l));
+  const used=new Set();
+  if(chIdx>=0){const re=/"(G\d+(?:-\d+)?)"/g;let m;const body=lines.slice(chIdx+1).join('\n');while((m=re.exec(body)))used.add(m[1]);}
+  return {eol,lines,first,last,indent,entries,used};
+}
+
+function fmtEntry(key,arr){return JSON.stringify(key)+': ['+arr.map(s=>JSON.stringify(s)).join(',')+']';}
+
+function validateEntry(key,arr){
+  const errs=[],warns=[];
+  if(!keyRe.test(key)) errs.push('Key must look like G1234 or G1234-2.');
+  if(!Array.isArray(arr)||arr.length!==4||arr.some(s=>typeof s!=='string')) {errs.push('Entry needs four text values: info line, transliteration, number, gloss.');return {errs,warns};}
+  const m=keyRe.exec(key);
+  if(m&&arr[2]!==m[1]) warns.push('Number "'+arr[2]+'" does not match key '+key+'.');
+  if(!arr[0].trim()) warns.push('Info line is empty.');
+  if(!arr[1].trim()) warns.push('Transliteration is empty.');
+  if(!arr[3].trim()) errs.push('Gloss is empty.');
+  return {errs,warns};
+}
+
+function parseBulk(text){
+  const out=[],errors=[];
+  const t=text.trim();
+  if(!t) return {out,errors};
+  // whole-object paste first
+  try{
+    let body=t.replace(/,\s*$/,'');
+    if(!body.startsWith('{')) body='{'+body+'}';
+    const obj=JSON.parse(body);
+    const src=(obj.NTGreekWords&&typeof obj.NTGreekWords==='object')?obj.NTGreekWords:obj;
+    for(const k of Object.keys(src)) out.push({key:k,arr:src[k],line:0});
+    return {out,errors};
+  }catch(e){}
+  const lines=text.split(/\r?\n/);
+  const re=/^\s*"?(G[\d-]+)"?\s*:\s*(\[.*\])\s*,?\s*$/;
+  lines.forEach((l,i)=>{
+    if(!l.trim()||/^\s*[{}],?\s*$/.test(l)||/NTGreekWords/.test(l)) return;
+    const m=re.exec(l);
+    if(!m){errors.push('Line '+(i+1)+': not in the "G123": [...] format.');return;}
+    try{out.push({key:m[1],arr:JSON.parse(m[2]),line:i+1});}
+    catch(e){errors.push('Line '+(i+1)+': the [...] part is not valid JSON ('+e.message+').');}
+  });
+  return {out,errors};
+}
+
+// staged: [{key,arr}], parsed: result of parseFile. Returns new text + counts.
+function applyStaged(parsed,staged){
+  const map=new Map(parsed.entries.map(e=>[e.key,e.raw]));
+  const had=new Set(map.keys());
+  let added=0,replaced=0;
+  for(const s of staged){
+    if(had.has(s.key)) replaced++; else added++;
+    const old=map.get(s.key);map.set(s.key,(old?/^\s*/.exec(old)[0]:parsed.indent)+fmtEntry(s.key,s.arr));
+  }
+  // keep existing order, insert new keys in numeric position
+  const order=parsed.entries.map(e=>e.key);
+  const fresh=[...map.keys()].filter(k=>!had.has(k)).sort(cmpKey);
+  for(const k of fresh){
+    let p=order.findIndex(x=>cmpKey(x,k)>0);
+    if(p<0) p=order.length;
+    order.splice(p,0,k);
+  }
+  const block=order.map((k,i)=>map.get(k)+(i<order.length-1?',':''));
+  const lines=parsed.lines.slice(0,parsed.first).concat(block,parsed.lines.slice(parsed.last+1));
+  return {text:lines.join(parsed.eol),added,replaced};
+}
+// ==END CORE==
+
+const $=id=>document.getElementById(id);
+const S={text:'',parsed:null,handle:null,name:'',staged:[],undo:[],dirty:false};
+
+function setStatus(msg,dirty){const s=$('status');s.textContent=msg;s.className=dirty?'dirty':'';}
+function el(tag,cls,txt){const e=document.createElement(tag);if(cls)e.className=cls;if(txt!=null)e.textContent=txt;return e;}
+
+function load(text,name,handle){
+  let p;
+  try{p=parseFile(text);JSON.parse(text);}catch(e){alert('That file could not be read: '+e.message);return;}
+  S.text=text;S.parsed=p;S.name=name;S.handle=handle||null;S.staged=[];S.undo=[];S.dirty=false;
+  $('file').textContent=name+(handle?' (will save to this file)':' (download only: this browser cannot save in place)');
+  ['q','saveBtn','dlBtn'].forEach(i=>$(i).disabled=false);
+  $('saveBtn').disabled=!handle;
+  $('undoBtn').disabled=true;
+  refresh();setStatus('Opened '+p.entries.length+' entries.');
+}
+
+$('openBtn').onclick=async()=>{
+  if(window.showOpenFilePicker){
+    try{
+      const [h]=await showOpenFilePicker({types:[{description:'JSON',accept:{'application/json':['.json']}}]});
+      const f=await h.getFile();load(await f.text(),f.name,h);
+    }catch(e){if(e.name!=='AbortError')alert('Could not open the file: '+e.message);}
+  }else $('fallback').click();
+};
+$('fallback').onchange=async e=>{const f=e.target.files[0];if(f)load(await f.text(),f.name,null);e.target.value='';};
+
+$('saveBtn').onclick=async()=>{
+  try{JSON.parse(S.text);}catch(e){alert('The edited text is not valid JSON, so it was not saved: '+e.message);return;}
+  try{
+    const w=await S.handle.createWritable();await w.write(S.text);await w.close();
+    S.dirty=false;setStatus('Saved to '+S.name+' at '+new Date().toLocaleTimeString()+'.');
+  }catch(e){alert('Could not save: '+e.message);}
+};
+$('dlBtn').onclick=()=>{
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([S.text],{type:'application/json'}));
+  a.download=S.name||'chaptermasterGreek.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+};
+$('undoBtn').onclick=()=>{
+  const u=S.undo.pop();if(!u)return;
+  S.text=u;S.parsed=parseFile(u);S.dirty=true;$('undoBtn').disabled=!S.undo.length;
+  refresh();setStatus('Last apply undone. Save to keep this version.',true);
+};
+window.addEventListener('beforeunload',e=>{if(S.dirty){e.preventDefault();e.returnValue='';}});
+
+// ---- browse ----
+function renderList(){
+  const box=$('list');box.textContent='';
+  if(!S.parsed)return;
+  const q=$('q').value.trim().toLowerCase();
+  let rows=S.parsed.entries;
+  if(q) rows=rows.filter(e=>e.key.toLowerCase()===q||e.key.toLowerCase().startsWith(q)||e.arr.join(' ').toLowerCase().includes(q));
+  $('count').textContent='('+rows.length+' of '+S.parsed.entries.length+')';
+  rows.slice(0,200).forEach(e=>{
+    const d=el('div','item');d.title='Click to change this entry';
+    d.append(el('span','k',e.key),el('span','g',e.arr[3]),el('span','l',e.arr[1]));
+    d.onclick=()=>loadForm(e);box.append(d);
+  });
+  if(rows.length>200)box.append(el('div','msg warn','Showing the first 200. Narrow the search to see more.'));
+}
+$('q').oninput=renderList;
+
+// ---- single entry ----
+function showTab(t){document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('on',b.dataset.t===t));document.querySelectorAll('.pane').forEach(p=>p.classList.toggle('on',p.id==='p-'+t));}
+document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>showTab(b.dataset.t));
+
+function loadForm(e){
+  $('fKey').value=e.key;$('fInfo').value=e.arr[0];$('fTr').value=e.arr[1];$('fGloss').value=e.arr[3];
+  showTab('one');$('fGloss').focus();$('fGloss').select();
+  msg('msgOne','Loaded '+e.key+'. Change the gloss and stage it.','');
+}
+function msg(id,t,c){const m=$(id);m.textContent=t;m.className='msg '+c;}
+$('clearOne').onclick=()=>{['fKey','fInfo','fTr','fGloss'].forEach(i=>$(i).value='');msg('msgOne','','');};
+$('stageOne').onclick=()=>{
+  if(!S.parsed){msg('msgOne','Open the JSON first.','bad');return;}
+  const key=$('fKey').value.trim().toUpperCase();
+  const m=keyRe.exec(key);
+  const arr=[$('fInfo').value.replace(/\s*\n\s*/g,' ').trim(),$('fTr').value.trim(),m?m[1]:'',$('fGloss').value.trim()];
+  const v=validateEntry(key,arr);
+  if(v.errs.length){msg('msgOne',v.errs.join(' '),'bad');return;}
+  stage(key,arr);
+  msg('msgOne',(v.warns.length?v.warns.join(' ')+' ':'')+'Staged '+key+'.',v.warns.length?'warn':'ok');
+  $('clearOne').click();msg('msgOne','Staged '+key+(v.warns.length?'. '+v.warns.join(' '):'.'),v.warns.length?'warn':'ok');
+};
+
+// ---- bulk ----
+$('stageMany').onclick=()=>{
+  if(!S.parsed){msg('msgMany','Open the JSON first.','bad');return;}
+  const {out,errors}=parseBulk($('bulk').value);
+  const existing=new Set(S.parsed.entries.map(e=>e.key));
+  const replace=$('onDup').value==='replace';
+  const rep=$('bulkReport');rep.textContent='';
+  const tb=el('table');tb.innerHTML='<tr><th>Key</th><th>Gloss</th><th>Result</th></tr>';
+  let nNew=0,nRep=0,nSkip=0,nErr=0;const seen=new Set();
+  out.forEach(o=>{
+    const v=validateEntry(o.key,o.arr);
+    let tag,cls,note='';
+    if(v.errs.length){tag='error';cls='err';note=v.errs.join(' ');nErr++;}
+    else if(seen.has(o.key)){tag='repeated in paste';cls='skip';nSkip++;}
+    else if(existing.has(o.key)&&!replace){tag='already there, skipped';cls='skip';nSkip++;}
+    else{
+      if(existing.has(o.key)){tag='replace';cls='rep';nRep++;}else{tag='new';cls='new';nNew++;}
+      if(v.warns.length)note=v.warns.join(' ');
+      stage(o.key,o.arr,true);
+    }
+    seen.add(o.key);
+    const tr=el('tr');tr.append(el('td','k',o.key),el('td','',Array.isArray(o.arr)?String(o.arr[3]||''):''));
+    const td=el('td');td.append(el('span','tag '+cls,tag));if(note)td.append(' ',el('small','',note));tr.append(td);tb.append(tr);
+  });
+  if(out.length)rep.append(tb);
+  errors.forEach(e=>rep.append(el('div','msg bad',e)));
+  renderStaged();
+  msg('msgMany',out.length||errors.length?(nNew+' new, '+nRep+' replacing, '+nSkip+' skipped, '+(nErr+errors.length)+' with errors. Staged ones are on the Staged tab.'):'Nothing to read in the box.',nErr+errors.length?'warn':'ok');
+};
+
+// ---- staged ----
+function stage(key,arr,quiet){
+  const i=S.staged.findIndex(s=>s.key===key);
+  if(i>=0)S.staged[i]={key,arr};else S.staged.push({key,arr});
+  if(!quiet)renderStaged();
+}
+function renderStaged(){
+  $('nStaged').textContent='('+S.staged.length+')';
+  const box=$('stagedBox');box.textContent='';
+  $('applyBtn').disabled=!S.staged.length;$('clearStaged').disabled=!S.staged.length;
+  if(!S.staged.length){box.append(el('small','','Nothing staged yet.'));return;}
+  const existing=new Set(S.parsed?S.parsed.entries.map(e=>e.key):[]);
+  const tb=el('table');tb.innerHTML='<tr><th>Key</th><th>Gloss</th><th></th><th></th></tr>';
+  S.staged.forEach((s,i)=>{
+    const tr=el('tr');tr.append(el('td','k',s.key),el('td','',s.arr[3]));
+    const t=el('td');t.append(el('span','tag '+(existing.has(s.key)?'rep':'new'),existing.has(s.key)?'replace':'new'));
+    const x=el('td');const b=el('button','','Remove');b.onclick=()=>{S.staged.splice(i,1);renderStaged();};x.append(b);
+    tr.append(t,x);tb.append(tr);
+  });
+  box.append(tb);
+}
+$('clearStaged').onclick=()=>{S.staged=[];renderStaged();msg('msgStaged','','');};
+$('applyBtn').onclick=()=>{
+  if(!S.parsed||!S.staged.length)return;
+  try{
+    const r=applyStaged(S.parsed,S.staged);
+    JSON.parse(r.text);
+    S.undo.push(S.text);S.text=r.text;S.parsed=parseFile(r.text);S.staged=[];S.dirty=true;
+    $('undoBtn').disabled=false;
+    refresh();
+    msg('msgStaged','Applied: '+r.added+' added, '+r.replaced+' replaced. Use Save to file to write it to disk.','ok');
+    setStatus('Unsaved changes.',true);
+  }catch(e){msg('msgStaged','Not applied: '+e.message,'bad');}
+};
+
+// ---- missing ----
+function renderMissing(){
+  const box=$('missBox');box.textContent='';
+  if(!S.parsed){box.append(el('small','','Open a file first.'));return;}
+  const have=new Set(S.parsed.entries.map(e=>e.key));
+  const miss=[...S.parsed.used].filter(k=>!have.has(k)).sort(cmpKey);
+  $('nMiss').textContent=miss.length?'('+miss.length+')':'(0)';
+  if(!miss.length){box.append(el('div','msg ok','Every ID used in the chapters has a dictionary entry.'));return;}
+  box.append(el('div','msg warn','These IDs are used in chapters but have no entry. Click one to start an entry for it.'));
+  const c=el('div','chips');
+  miss.forEach(k=>{const b=el('span','chip',k);b.onclick=()=>{$('fKey').value=k;showTab('one');$('fInfo').focus();};c.append(b);});
+  box.append(c);
+}
+
+function refresh(){renderList();renderStaged();renderMissing();}
+renderStaged();
+</script>
+</body>
+</html>

@@ -1,0 +1,469 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WAA Gloss Editor: add and edit gloss entries</title>
+<style>
+:root{color-scheme:light;--ink:#1b1b1b;--muted:#6b6b6b;--line:#cfcfcf;--blue:#14387f;--ok:#1b7a3d;--okbg:#eaf6ee;--warn:#a85b00;--warnbg:#fff3df;--bad:#b42318;--badbg:#fde8e6}
+*{box-sizing:border-box}
+body{margin:0;background:#fff;color:var(--ink);font:15px/1.45 "Segoe UI",Arial,sans-serif}
+header{position:sticky;top:0;background:#f2f2ee;border-bottom:1px solid var(--line);padding:8px 14px;z-index:3;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button,input,textarea{font:inherit}
+button{background:#fff;border:1px solid var(--line);border-radius:4px;padding:4px 10px;cursor:pointer}
+button:disabled{opacity:.4;cursor:default}
+button.go{background:var(--blue);color:#fff;border-color:var(--blue)}
+.fname{font-size:13px;color:var(--muted)} #flash{font-size:13px;color:var(--blue);font-weight:600} #pending{font-size:13px;color:var(--warn);font-weight:600}
+main{max-width:1100px;margin:0 auto;padding:10px 14px 40px}
+h2{font:700 21px Georgia,serif;margin:8px 0}
+.note{font-size:13px;color:var(--muted);margin:6px 0}
+.tabs{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+.tabs button.on{background:var(--blue);color:#fff;border-color:var(--blue)}
+.tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+details.panel{border:1px solid var(--line);border-radius:6px;padding:6px 10px;margin:8px 0;background:#fafaf7}
+details.panel summary{cursor:pointer;padding:2px 0}
+textarea#b-box{width:100%;min-height:150px;resize:vertical;font:13px/1.45 Consolas,"Courier New",monospace;padding:6px;border:1px solid var(--line);border-radius:4px;white-space:pre;overflow:auto}
+.msg{font-size:13px;margin-top:4px} .msg.bad{color:var(--bad)} .msg.ok{color:var(--ok)} .msg ul{margin:4px 0 0 18px;padding:0}
+.addrow{display:grid;grid-template-columns:90px 1fr 1fr 1.4fr auto;gap:8px;align-items:end}
+.addrow label{font-size:12px;color:var(--muted);display:block}
+.addrow input{width:100%;padding:4px 6px;border:1px solid var(--line);border-radius:4px}
+table{width:100%;border-collapse:collapse}
+th{text-align:left;font-size:13px;color:var(--muted);border-bottom:2px solid var(--line);padding:4px 6px;position:sticky;top:46px;background:#fff}
+td{border-bottom:1px solid #e4e4e4;padding:4px 6px;vertical-align:middle}
+td.g{color:#8a1f11;font-weight:600;white-space:nowrap}
+td input{width:100%;padding:3px 6px;border:1px solid var(--line);border-radius:4px}
+td.gk input{font-family:Georgia,serif;font-size:17px}
+tr.diff td input{background:var(--warnbg);border-color:#e3b873}
+tr.new td input{background:var(--okbg);border-color:#9fd0ae}
+.pager{display:flex;gap:8px;align-items:center;margin:10px 0}
+.empty{padding:20px;color:var(--muted);text-align:center}
+.badge{font-size:11px;font-weight:700;color:var(--ok);margin-left:4px}
+</style>
+</head>
+<body>
+<header>
+  <button id="b-gl">Browse gloss file…</button><span id="n-gl" class="fname">not loaded</span>
+  <button id="b-js">Browse Greek JSON (optional)…</button><span id="n-js" class="fname">not loaded</span>
+  <button id="save" class="go" disabled>Save gloss</button>
+  <span id="pending"></span><span id="flash"></span>
+</header>
+<input type="file" id="f-gl" accept=".html,.htm" hidden>
+<input type="file" id="f-js" accept=".json" hidden>
+<main>
+  <h2>WAA Gloss Editor</h2>
+  <div class="note">Add missing gloss entries in bulk or one at a time, and change any that are already there. Each entry has four columns: G number, Greek, transliteration and gloss. Only the rows you change or add are written; the rest of the file stays exactly as it was. Browse the Greek JSON as well (optional) and the tool lists the numbers your chapters use that the gloss does not have yet, with the Greek filled in for you.</div>
+
+  <details class="panel" id="p-bulk" open>
+    <summary><b>Add in bulk</b> <span class="note">paste many lines at once</span></summary>
+    <div class="note">One entry per line, columns separated by a tab (copy them from a spreadsheet or a text file) or by <code>|</code> or by commas. Any of these shapes works: <code>G54 · Greek · gloss</code>, <code>G54 · Greek · transliteration · gloss</code>, or <code>G54 · gloss</code> (the Greek then comes from the JSON, if you browsed it). Empty columns at the end are ignored. A missing transliteration is made for you in the same plain style as the rest of the gloss, and the lines are checked before anything is added.</div>
+    <textarea id="b-box" spellcheck="false" wrap="off" placeholder="G54&#9;ἁγνότης&#9;being clean&#10;G62&#9;ἀγράμματος&#9;uneducated"></textarea>
+    <div class="tools">
+      <button id="b-go" class="go" disabled>Add these lines</button>
+      <label><input type="checkbox" id="b-rep"> also change the gloss of numbers that are already in the list</label>
+    </div>
+    <div id="b-msg" class="msg"></div>
+  </details>
+
+  <details class="panel" id="p-one">
+    <summary><b>Add one entry</b></summary>
+    <div class="addrow">
+      <div><label for="a-g">G number</label><input id="a-g" placeholder="G54" autocomplete="off"></div>
+      <div><label for="a-gr">Greek</label><input id="a-gr" placeholder="ἁγνότης" autocomplete="off"></div>
+      <div><label for="a-tr">Transliteration (made for you if empty)</label><input id="a-tr" placeholder="hagnotes" autocomplete="off"></div>
+      <div><label for="a-en">Gloss</label><input id="a-en" placeholder="being clean" autocomplete="off"></div>
+      <button id="a-go" class="go" disabled>Add</button>
+    </div>
+    <div id="a-msg" class="msg"></div>
+  </details>
+
+  <div class="tabs" id="tabs"></div>
+  <div class="tools">
+    <input id="q" type="search" placeholder="Find a G number, Greek or word…" style="width:250px;padding:4px 8px;border:1px solid var(--line);border-radius:4px">
+    <button id="m-all" disabled>Add every row that has a gloss typed</button>
+    <span id="listnote" class="note"></span>
+  </div>
+  <table><thead id="thead"></thead><tbody id="tbody"></tbody></table>
+  <div class="pager"><button id="pp">◀ Previous</button><span id="pinfo"></span><button id="pn">Next ▶</button></div>
+</main>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const PER = 150;
+const ROW = /^<tr><td>(G\d+(?:-\d+)?)<\/td><td>(.*?)<\/td><td>(.*?)<\/td><td>(.*?)<\/td><\/tr>\r?$/i;
+const GREEK = /[\u0370-\u03FF\u1F00-\u1FFF]/;
+let gl = null;            /* { name, handle, raw } */
+let js = null;            /* { name, words, used:Set } optional */
+let orig = {};            /* G -> {gr,tr,en} as in the file */
+let cur = {};             /* G -> {gr,tr,en} as shown now (file rows with edits, plus new rows) */
+let adds = new Set();     /* G numbers of new rows waiting to be saved */
+let draft = {};           /* G -> {gr,tr,en} rows being filled in on the "missing" tabs */
+let view = 'all', page = 0, q = '';
+
+const norm = s => (s == null ? '' : String(s)).normalize('NFC').trim();
+const gnum = k => { const m = /^G(\d+)(?:-(\d+))?$/.exec(k); return m ? +m[1] * 100 + (m[2] ? +m[2] : 0) : 1e12; };
+const byG = (a, b) => gnum(a) - gnum(b);
+const flash = t => { $('flash').textContent = t || ''; };
+const decode = s => { const t = document.createElement('textarea'); t.innerHTML = s; return t.value; };
+const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#x27;');
+const sameRow = (a, b) => a && b && a.gr === b.gr && a.tr === b.tr && a.en === b.en;
+const isChanged = g => !adds.has(g) && orig[g] && !sameRow(orig[g], cur[g]);
+
+/* ---------- plain-letter transliteration, in the same style as the gloss ---------- */
+const TR = { α: 'a', β: 'b', γ: 'g', δ: 'd', ε: 'e', ζ: 'z', η: 'e', θ: 'th', ι: 'i', κ: 'k', λ: 'l', μ: 'm', ν: 'n', ξ: 'x', ο: 'o', π: 'p', ρ: 'r', σ: 's', ς: 's', τ: 't', υ: 'u', φ: 'ph', χ: 'ch', ψ: 'ps', ω: 'o' };
+function translit(gr){
+  const toks = [];
+  for (const c of [...String(gr).normalize('NFD')]){ if (/\p{M}/u.test(c) && toks.length) toks[toks.length - 1].m += c; else toks.push({ b: c, m: '' }); }
+  const vow = c => 'αεηιουω'.includes(c);
+  const res = toks.map((t, k) => {
+    const low = t.b.toLowerCase(); let r = TR[low];
+    if (r === undefined) return t.b;
+    if (low === 'γ' && toks[k + 1] && 'γκξχ'.includes(toks[k + 1].b.toLowerCase())) r = 'n';
+    const rough = t.m.includes('\u0314');
+    if (low === 'ρ' && k === 0 && rough) r = 'rh';
+    return { r, v: vow(low), rough };
+  });
+  let o = '';
+  res.forEach((x, k) => {
+    if (typeof x === 'string'){ o += x; return; }
+    let r = x.r;
+    if (x.v && x.rough){
+      if (k === 0 || typeof res[k - 1] === 'string' || !res[k - 1].v) r = 'h' + r;
+      else if (k === 1) o = 'h' + o;
+    }
+    o += r;
+  });
+  if (toks.length && toks[0].b !== toks[0].b.toLowerCase() && o) o = o[0].toUpperCase() + o.slice(1);
+  return o;
+}
+const lemmaOf = w => { const m = /\/ (.*?) \(lemma\)/.exec((w && w[0]) || ''); return m ? m[1] : ''; };
+
+/* ---------- reading the files ---------- */
+function takeGloss(raw, name, handle){
+  const rows = {};
+  raw.split('\n').forEach(l => { const m = ROW.exec(l); if (m) rows[m[1].toUpperCase()] = { gr: decode(m[2]), tr: decode(m[3]), en: decode(m[4]) }; });
+  const n = Object.keys(rows).length;
+  if (!n){ alert('No gloss rows found. The file needs table rows like <tr><td>G1</td><td>ἄλφα</td><td>alpha</td><td>Alpha</td></tr>, one per line.'); return; }
+  if ((Object.keys(cur).length) && (adds.size || Object.keys(cur).some(isChanged)) && !confirm('You have unsaved changes. Load the gloss again anyway?')) return;
+  gl = { name, handle: handle || null, raw };
+  orig = rows; cur = {}; Object.keys(rows).forEach(g => cur[g] = { ...rows[g] });
+  adds = new Set(); draft = {}; page = 0;
+  $('n-gl').textContent = name + ' (' + n + ' entries)';
+  ['b-go', 'a-go'].forEach(id => $(id).disabled = false);
+  render();
+}
+function takeJs(raw, name){
+  let j; try { j = JSON.parse(raw.replace(/^\uFEFF/, '')); } catch (e){ alert('That JSON file could not be read. ' + e.message); return; }
+  if (!j || !j.NTGreekWords || !j.chapters){ alert('Choose your chaptermasterGreek.json file. It needs NTGreekWords and chapters.'); return; }
+  const used = new Set();
+  Object.values(j.chapters).forEach(c => Object.values(c).forEach(v => v.forEach(g => used.add(g))));
+  js = { name, words: j.NTGreekWords, used };
+  draft = {}; $('n-js').textContent = name + ' (' + Object.keys(j.NTGreekWords).length + ' entries)'; render();
+}
+const TYPES = { gl: [{ description: 'Gloss', accept: { 'text/html': ['.html', '.htm'] } }], js: [{ description: 'Greek JSON', accept: { 'application/json': ['.json'] } }] };
+async function browse(kind){
+  if (window.showOpenFilePicker){
+    try {
+      const [h] = await window.showOpenFilePicker({ types: TYPES[kind] });
+      const f = await h.getFile(), t = await f.text();
+      return kind === 'gl' ? takeGloss(t, f.name, h) : takeJs(t, f.name);
+    } catch (e){ if (e && e.name === 'AbortError') return; }
+  }
+  $('f-' + kind).click();
+}
+$('b-gl').onclick = () => browse('gl'); $('b-js').onclick = () => browse('js');
+$('f-gl').onchange = async e => { const f = e.target.files[0]; if (f) takeGloss(await f.text(), f.name, null); e.target.value = ''; };
+$('f-js').onchange = async e => { const f = e.target.files[0]; if (f) takeJs(await f.text(), f.name); e.target.value = ''; };
+
+/* ---------- the lists ---------- */
+const VIEWS = [
+  ['all', 'All'],
+  ['changed', 'Changed and new'],
+  ['blank', 'Blank fields'],
+  ['missUsed', 'Missing: used in chapters'],
+  ['missJson', 'Missing: in JSON']
+];
+function lists(){
+  const L = { all: [], changed: [], blank: [], missUsed: [], missJson: [] };
+  if (!gl) return L;
+  Object.keys(cur).sort(byG).forEach(g => {
+    L.all.push(g);
+    if (adds.has(g) || isChanged(g)) L.changed.push(g);
+    const r = cur[g]; if (!norm(r.gr) || !norm(r.tr) || !norm(r.en)) L.blank.push(g);
+  });
+  if (js){
+    L.missUsed = [...js.used].filter(g => !cur[g]).sort(byG);
+    L.missJson = Object.keys(js.words).filter(g => !cur[g]).sort(byG);
+  }
+  return L;
+}
+function shown(L){
+  let list = L[view] || [];
+  if (q){
+    const s = q.toLowerCase(), n = /^\d+$/.test(q) ? 'g' + q : s;
+    list = list.filter(g => {
+      const r = cur[g] || draft[g] || {};
+      return g.toLowerCase() === n || g.toLowerCase().includes(s) || (r.en || '').toLowerCase().includes(s) || (r.tr || '').toLowerCase().includes(s) || (r.gr || '').includes(q);
+    });
+  }
+  return list;
+}
+const isMiss = () => view === 'missUsed' || view === 'missJson';
+function getDraft(g){
+  if (!draft[g]){
+    const w = js && js.words[g], gr = w ? lemmaOf(w) : '';
+    draft[g] = { gr, tr: gr ? translit(gr) : '', en: '', hint: w ? String(w[3] || '') : '' };
+  }
+  return draft[g];
+}
+function head(cols){ const t = $('thead'); t.textContent = ''; const r = document.createElement('tr'); cols.forEach(c => { const h = document.createElement('th'); h.textContent = c; r.append(h); }); t.append(r); }
+function cell(cls, g, f, value, ph){
+  const c = document.createElement('td'); c.className = cls;
+  const i = document.createElement('input'); i.type = 'text'; i.value = value; i.dataset.g = g; i.dataset.f = f; i.spellcheck = false; if (ph) i.placeholder = ph;
+  c.append(i); return c;
+}
+function textCell(cls, t){ const c = document.createElement('td'); c.className = cls; c.textContent = t; return c; }
+
+function render(){
+  const L = lists();
+  const tabs = $('tabs'); tabs.textContent = '';
+  VIEWS.forEach(([k, label]) => {
+    const b = document.createElement('button'); b.className = k === view ? 'on' : '';
+    b.textContent = label + (gl && (js || !k.startsWith('miss')) ? ' (' + L[k].length + ')' : ''); b.onclick = () => { view = k; page = 0; render(); };
+    tabs.append(b);
+  });
+  const body = $('tbody'); body.textContent = '';
+  if (!gl){
+    head([]); body.innerHTML = '<tr><td class="empty">Browse your gloss file (my-waa-gloss.html) to begin.</td></tr>';
+    $('pinfo').textContent = ''; $('pp').disabled = $('pn').disabled = $('m-all').disabled = $('save').disabled = true; $('pending').textContent = ''; $('listnote').textContent = '';
+    return;
+  }
+  if (isMiss() && !js){
+    head([]); body.innerHTML = '<tr><td class="empty">Browse the Greek JSON (button at the top) to see which numbers your chapters use that the gloss does not have.</td></tr>';
+    $('pinfo').textContent = ''; $('pp').disabled = $('pn').disabled = $('m-all').disabled = true; meta(L); return;
+  }
+  const list = shown(L), pages = Math.max(1, Math.ceil(list.length / PER));
+  if (page >= pages) page = pages - 1;
+  const slice = list.slice(page * PER, page * PER + PER);
+  if (isMiss()) head(['G', 'Greek', 'Transliteration', 'Gloss (type it)', '']); else head(['G', 'Greek', 'Transliteration', 'Gloss', '']);
+  if (!slice.length) body.innerHTML = '<tr><td class="empty" colspan="5">Nothing here.</td></tr>';
+  slice.forEach(g => {
+    const r = document.createElement('tr');
+    if (isMiss()){
+      const d = getDraft(g);
+      r.append(textCell('g', g), cell('gk', g, 'gr', d.gr, 'Greek'), cell('', g, 'tr', d.tr), cell('', g, 'en', d.en, d.hint ? 'JSON has: ' + d.hint : ''));
+      const a = document.createElement('td');
+      if (d.hint){ const h = document.createElement('button'); h.textContent = 'use JSON word'; h.dataset.hint = g; a.append(h, ' '); }
+      const b = document.createElement('button'); b.textContent = 'Add'; b.className = 'go'; b.dataset.add = g; a.append(b); r.append(a);
+    } else {
+      const o = cur[g];
+      r.className = adds.has(g) ? 'new' : isChanged(g) ? 'diff' : '';
+      const gc = textCell('g', g); if (adds.has(g)){ const bd = document.createElement('span'); bd.className = 'badge'; bd.textContent = 'NEW'; gc.append(bd); }
+      r.append(gc, cell('gk', g, 'gr', o.gr), cell('', g, 'tr', o.tr), cell('', g, 'en', o.en));
+      const a = document.createElement('td');
+      if (adds.has(g)){ const b = document.createElement('button'); b.textContent = 'Remove'; b.dataset.rm = g; a.append(b); }
+      else if (isChanged(g)){ const b = document.createElement('button'); b.textContent = 'Undo'; b.dataset.undo = g; a.append(b); }
+      r.append(a);
+    }
+    body.append(r);
+  });
+  $('pinfo').textContent = list.length ? 'Page ' + (page + 1) + ' of ' + pages + ' · ' + list.length + ' rows' : '';
+  $('pp').disabled = page === 0; $('pn').disabled = page >= pages - 1;
+  $('listnote').textContent = view === 'blank' ? 'Rows with an empty Greek, transliteration or gloss. Fill them in the boxes.' : isMiss() ? 'Type the gloss, then Add. “Add every row that has a gloss typed” does them all at once.' : '';
+  meta(L);
+}
+function meta(L){
+  const n = Object.keys(cur).filter(isChanged).length, na = adds.size;
+  $('pending').textContent = (n ? n + ' changed' : '') + (n && na ? ' + ' : '') + (na ? na + ' new' : '') + (n || na ? ' unsaved' : '');
+  $('save').disabled = !(n || na);
+  $('m-all').disabled = !(isMiss() && js && Object.values(draft).some(d => norm(d.en)));
+}
+
+/* ---------- editing in the table ---------- */
+$('tbody').addEventListener('change', e => {
+  const t = e.target; if (!t.dataset || !t.dataset.f) return;
+  const g = t.dataset.g, f = t.dataset.f;
+  if (/[\t\r\n]/.test(t.value)){ flash('One line only, no tabs.'); t.value = (isMiss() ? draft[g] : cur[g])[f]; return; }
+  const v = norm(t.value); t.value = v;
+  if (isMiss()){
+    const d = getDraft(g); d[f] = v;
+    if (f === 'gr' && v && !GREEK.test(v)) flash(g + ': the Greek box has no Greek letters.'); else flash('');
+    if (f === 'gr' && !d.trTouched){ d.tr = v ? translit(v) : ''; t.closest('tr').children[2].firstChild.value = d.tr; }
+    if (f === 'tr') d.trTouched = true;
+    meta(lists());
+  } else {
+    cur[g][f] = v; flash('');
+    const r = t.closest('tr'); r.className = adds.has(g) ? 'new' : isChanged(g) ? 'diff' : '';
+    meta(lists());
+    if (!adds.has(g)){   /* show the Undo button without rebuilding the row under the cursor */
+      const a = r.children[4];
+      if (isChanged(g) && !a.firstChild){ const b = document.createElement('button'); b.textContent = 'Undo'; b.dataset.undo = g; a.append(b); }
+      else if (!isChanged(g)) a.textContent = '';
+    }
+    renderTabs();
+  }
+});
+function renderTabs(){
+  const L = lists();
+  [...$('tabs').children].forEach((b, i) => { const [k, label] = VIEWS[i]; b.textContent = label + (js || !k.startsWith('miss') ? ' (' + L[k].length + ')' : ''); });
+}
+$('tbody').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.rm){ const g = b.dataset.rm; delete cur[g]; adds.delete(g); render(); }
+  else if (b.dataset.undo){ const g = b.dataset.undo; cur[g] = { ...orig[g] }; render(); }
+  else if (b.dataset.hint){ const g = b.dataset.hint, d = getDraft(g); d.en = d.hint; render(); }
+  else if (b.dataset.add){
+    const g = b.dataset.add, r = addRow(g, getDraft(g), false);
+    if (r) flash(r); else { flash('Added ' + g + '. Not saved yet: click Save gloss.'); render(); }
+  }
+});
+$('m-all').onclick = () => {
+  const L = lists(), todo = shown(L).filter(g => draft[g] && norm(draft[g].en));
+  if (!todo.length) return;
+  const bad = []; let n = 0;
+  todo.forEach(g => { const r = addRow(g, draft[g], false); if (r) bad.push(r); else n++; });
+  flash(n + ' added. Not saved yet: click Save gloss.' + (bad.length ? ' Skipped: ' + bad.join(' | ') : '')); render();
+};
+$('q').oninput = e => { q = e.target.value.trim(); page = 0; render(); };
+$('pp').onclick = () => { page--; render(); window.scrollTo(0, 0); };
+$('pn').onclick = () => { page++; render(); window.scrollTo(0, 0); };
+
+/* one new row; returns an error text, or '' when it was added */
+function addRow(g, d, replace){
+  g = norm(g).toUpperCase(); if (/^\d+$/.test(g)) g = 'G' + g;
+  if (!/^G\d+(?:-\d+)?$/.test(g)) return g + ': that is not a G number.';
+  const gr = norm(d.gr), en = norm(d.en); let tr = norm(d.tr);
+  if (!en) return g + ': the gloss is empty.';
+  if (!gr) return g + ': the Greek is empty.';
+  if (!GREEK.test(gr)) return g + ': the Greek box has no Greek letters.';
+  if (/[\t\r\n]/.test(gr + tr + en)) return g + ': one line only, no tabs.';
+  if (!tr) tr = translit(gr);
+  if (cur[g]) return g + ': already in the gloss. Change it in the table.';
+  cur[g] = { gr, tr, en }; adds.add(g); delete draft[g]; return '';
+}
+
+/* ---------- add one ---------- */
+const A = { g: $('a-g'), gr: $('a-gr'), tr: $('a-tr'), en: $('a-en') };
+function aMsg(cls, t){ const e = $('a-msg'); e.className = 'msg ' + cls; e.textContent = t; }
+A.g.addEventListener('input', () => {
+  let g = norm(A.g.value).toUpperCase(); if (/^\d+$/.test(g)) g = 'G' + g;
+  const w = js && js.words[g];
+  if (cur[g]){ aMsg('bad', g + ' is already in the gloss (' + cur[g].en + '). Change it in the table.'); return; }
+  aMsg('', '');
+  if (w){
+    if (!A.gr.value) { A.gr.value = lemmaOf(w); A.tr.dataset.auto = '1'; A.tr.value = translit(A.gr.value); }
+    A.en.placeholder = 'JSON has: ' + (w[3] || '');
+  }
+});
+A.gr.addEventListener('input', () => { if (!A.tr.value || A.tr.dataset.auto === '1'){ A.tr.value = norm(A.gr.value) ? translit(norm(A.gr.value)) : ''; A.tr.dataset.auto = '1'; } });
+A.tr.addEventListener('input', () => { A.tr.dataset.auto = ''; });
+$('a-go').onclick = () => {
+  const r = addRow(A.g.value, { gr: A.gr.value, tr: A.tr.value, en: A.en.value }, false);
+  if (r){ aMsg('bad', r); return; }
+  aMsg('ok', 'Added ' + norm(A.g.value).toUpperCase() + '. Not saved yet: click Save gloss.');
+  A.g.value = A.gr.value = A.tr.value = A.en.value = ''; A.en.placeholder = 'being clean'; A.tr.dataset.auto = '';
+  render(); A.g.focus();
+};
+[A.g, A.gr, A.tr, A.en].forEach(i => i.addEventListener('keydown', e => { if (e.key === 'Enter') $('a-go').click(); }));
+
+/* ---------- add in bulk ---------- */
+function parseLines(text, replace){
+  const out = [], errs = [], warns = [], seen = new Set();
+  text.split(/\r?\n/).forEach((line, li) => {
+    if (!line.trim()) return;
+    const at = 'Line ' + (li + 1) + ': ';
+    let c, m = /^<tr><td>(.*?)<\/td><td>(.*?)<\/td><td>(.*?)<\/td><td>(.*?)<\/td><\/tr>$/i.exec(line.trim());
+    if (m) c = [m[1], m[2], m[3], m[4]].map(decode);
+    else if (line.includes('\t')) c = line.split('\t');
+    else if (line.includes('|')) c = line.split('|');
+    else if (/^G?\d+(?:-\d+)?\s*,/i.test(line.trim())){ const p = line.trim().split(','); c = p.length > 4 ? p.slice(0, 3).concat(p.slice(3).join(',')) : p; }   /* comma-separated: G,Greek,translit,gloss (extra commas stay in the gloss) */
+    else { const mm = /^(G?\d+(?:-\d+)?)\s+(\S+)\s+(.+)$/i.exec(line.trim()); c = mm ? [mm[1], mm[2], mm[3]] : [line.trim()]; }
+    c = c.map(norm); while (c.length > 2 && c[c.length - 1] === '') c.pop();
+    if (c.length < 2){ errs.push(at + 'needs at least a G number and a gloss (separate the columns with a tab or |).'); return; }
+    let g = c[0].toUpperCase(); if (/^\d+(-\d+)?$/.test(g)) g = 'G' + g;
+    if (!/^G\d+(?:-\d+)?$/.test(g)){ errs.push(at + '“' + c[0] + '” is not a G number.'); return; }
+    let gr, tr, en;
+    if (c.length >= 4){ gr = c[1]; tr = c[2]; en = c[3]; }
+    else if (c.length === 3){ gr = c[1]; tr = ''; en = c[2]; }
+    else { gr = ''; tr = ''; en = c[1]; }
+    if (!en){ errs.push(at + g + ' has no gloss.'); return; }
+    const had = cur[g];
+    if (!gr){ gr = js && js.words[g] ? lemmaOf(js.words[g]) : (had ? had.gr : ''); }
+    if (!gr && !had){ errs.push(at + g + ' has no Greek' + (js ? ' and the JSON has no entry for it.' : '. Add the Greek, or browse the Greek JSON so it can be filled in.')); return; }
+    if (gr && !GREEK.test(gr)){ errs.push(at + g + ': the Greek column has “' + gr + '”, which has no Greek letters. Columns are: G, Greek, (transliteration), gloss.'); return; }
+    if (seen.has(g)){ errs.push(at + g + ' is in the box twice.'); return; }
+    seen.add(g);
+    if (had && !replace){ errs.push(at + g + ' is already in the gloss (' + had.en + '). Tick “also change the gloss of numbers that are already in the list” to replace it.'); return; }
+    if (!tr && !had){ tr = translit(gr); warns.push(g + ': transliteration made for you: ' + tr); }
+    out.push({ g, gr, tr, en, had: !!had });
+  });
+  return { out, errs, warns };
+}
+function bMsg(cls, lines){
+  const e = $('b-msg'); e.className = 'msg ' + cls; e.textContent = '';
+  const ul = document.createElement('ul'); lines.forEach(t => { const li = document.createElement('li'); li.textContent = t; ul.append(li); }); e.append(ul);
+}
+$('b-go').onclick = () => {
+  const text = $('b-box').value; if (!text.trim()) return;
+  const r = parseLines(text, $('b-rep').checked);
+  if (r.errs.length){ bMsg('bad', ['Nothing was added. Fix these and try again:'].concat(r.errs.slice(0, 40), r.errs.length > 40 ? ['… and ' + (r.errs.length - 40) + ' more.'] : [])); return; }
+  if (!r.out.length){ bMsg('bad', ['No entries found.']); return; }
+  let nNew = 0, nUpd = 0;
+  r.out.forEach(o => {
+    if (o.had){ const x = cur[o.g]; x.en = o.en; if (!x.gr) x.gr = o.gr; if (!x.tr) x.tr = o.tr || translit(x.gr); nUpd++; }
+    else { cur[o.g] = { gr: o.gr, tr: o.tr, en: o.en }; adds.add(o.g); delete draft[o.g]; nNew++; }
+  });
+  $('b-box').value = '';
+  render();
+  bMsg(r.warns.length ? 'bad' : 'ok', [(nNew ? 'Added ' + nNew + ' new' : '') + (nNew && nUpd ? ' and ' : '') + (nUpd ? 'changed ' + nUpd + ' existing' : '') + '. Not saved yet: click Save gloss.'].concat(r.warns.length ? ['Check these:'].concat(r.warns.slice(0, 30), r.warns.length > 30 ? ['… and ' + (r.warns.length - 30) + ' more.'] : []) : []));
+};
+
+/* ---------- saving: only changed rows are rewritten, new rows go in number order ---------- */
+function buildOut(raw){
+  const items = raw.split('\n').map(l => { const m = ROW.exec(l); return { g: m ? m[1].toUpperCase() : null, l, cr: /\r$/.test(l) }; });
+  const cr = items.some(i => i.cr);
+  const line = (g, o, withCr) => '<tr><td>' + g + '</td><td>' + esc(o.gr) + '</td><td>' + esc(o.tr) + '</td><td>' + esc(o.en) + '</td></tr>' + (withCr ? '\r' : '');
+  items.forEach(it => { if (it.g && cur[it.g] && isChanged(it.g)) it.l = line(it.g, cur[it.g], it.cr); });
+  [...adds].filter(g => cur[g]).sort(byG).forEach(g => {
+    let at = items.findIndex(it => it.g && gnum(it.g) > gnum(g));
+    if (at < 0){ let last = -1; items.forEach((it, i) => { if (it.g) last = i; }); at = last + 1; }
+    items.splice(at, 0, { g, l: line(g, cur[g], cr), cr });
+  });
+  return items.map(i => i.l).join('\n');
+}
+function readRows(raw){ const rows = {}; raw.split('\n').forEach(l => { const m = ROW.exec(l); if (m) rows[m[1].toUpperCase()] = { gr: decode(m[2]), tr: decode(m[3]), en: decode(m[4]) }; }); return rows; }
+async function put(h, name, before, out){
+  if (h){
+    try {
+      if (await h.requestPermission({ mode: 'readwrite' }) !== 'granted') throw new Error('Permission was not given.');
+      if (await (await h.getFile()).text() !== before && !confirm(name + ' was changed after you browsed it. Saving now will overwrite those newer changes. Save anyway?')) return false;
+      const w = await h.createWritable(); await w.write(out); await w.close();
+    } catch (e){ alert('NOT saved. ' + e.message); return false; }
+    return true;
+  }
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([out], { type: 'text/html' })); a.download = name;
+  document.body.append(a); a.click(); a.remove(); return true;
+}
+$('save').onclick = async () => {
+  const nc = Object.keys(cur).filter(isChanged).length, na = adds.size;
+  if (!gl || !(nc || na)) return;
+  const blank = Object.keys(cur).filter(g => (adds.has(g) || isChanged(g)) && (!norm(cur[g].gr) || !norm(cur[g].tr) || !norm(cur[g].en)));
+  if (blank.length && !confirm(blank.length + ' of the rows you changed have an empty Greek, transliteration or gloss (' + blank.slice(0, 5).join(', ') + (blank.length > 5 ? '…' : '') + '). Save anyway?')) return;
+  let out;
+  try {
+    out = buildOut(gl.raw);
+    const chk = readRows(out), keys = Object.keys(cur);
+    if (Object.keys(chk).length !== keys.length) throw new Error('The number of rows is not what it should be.');
+    for (const g of keys) if (!sameRow(chk[g], cur[g])) throw new Error(g + ' did not come out as expected.');
+  } catch (e){ alert('NOT saved. ' + e.message); return; }
+  if (!await put(gl.handle, gl.name, gl.raw, out)) return;
+  gl.raw = out; orig = {}; Object.keys(cur).forEach(g => orig[g] = { ...cur[g] }); adds = new Set();
+  $('n-gl').textContent = gl.name + ' (' + Object.keys(cur).length + ' entries)';
+  flash(gl.handle ? 'Saved ' + (nc ? nc + ' changed' : '') + (nc && na ? ' and ' : '') + (na ? na + ' new' : '') + ' rows into ' + gl.name + '.' : 'Downloaded a copy of ' + gl.name + '. Your original file was not changed.');
+  render();
+};
+window.addEventListener('beforeunload', e => { if (adds.size || Object.keys(cur).some(isChanged)){ e.preventDefault(); e.returnValue = ''; } });
+render();
+</script>
+</body>
+</html>
