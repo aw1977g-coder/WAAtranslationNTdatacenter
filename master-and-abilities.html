@@ -1363,31 +1363,7 @@ import { getFirestore, collection, doc, addDoc, setDoc, updateDoc, deleteDoc, on
        'upon shall will had has have did do which what').split(' ').forEach(function (w) { COMMON[w] = 1; });
       'the a an and but for so then or nor if'.split(' ').forEach(function (w) { LEAD[w] = 1; });
 
-      // WORD FORMS: the JSON glosses are base forms ("say", "come", "son"); the English has
-      // "says / saying", "came", "sons". Match any form, not just the exact gloss word.
-      var GROUPS = [
-        'say said says saying','come came comes coming','become became becomes becoming','go went gone goes going',
-        'take took taken takes taking','throw threw thrown throws throwing','meet met meets meeting','flee fled flees fleeing',
-        'die died dies dying dead','have has had having','do did does done doing','see saw seen sees seeing',
-        'give gave given gives giving','know knew known knows knowing','bring brought brings bringing',
-        'leave left leaves leaving','fall fell fallen falls falling','rise rose risen rises rising','make made makes making',
-        'hear heard hears hearing','find found finds finding','stand stood stands standing','write wrote written writes writing',
-        'speak spoke spoken speaks speaking','eat ate eaten eats eating','drink drank drunk drinks drinking',
-        'sit sat sits sitting','lie lay lain lies lying','send sent sends sending','run ran runs running',
-        'keep kept keeps keeping','hold held holds holding','teach taught teaches teaching','lead led leads leading',
-        'tell told tells telling','think thought thinks thinking','begin began begun begins beginning',
-        'break broke broken breaks breaking','choose chose chosen chooses choosing','sleep slept sleeps sleeping',
-        'bear bore born borne bears bearing','bind bound binds binding','feed fed feeds feeding','grow grew grown grows growing',
-        'wake woke woken wakes waking','get got gotten gets getting','buy bought buys buying','sell sold sells selling',
-        'be am is are was were been being','tooth teeth','man men','child children','foot feet','wife wives','life lives',
-        'he his him himself she her hers herself it its itself they them their theirs themselves',
-        'i me my mine myself','you your yours yourself yourselves','we us our ours ourselves',
-        'who whom whose which that','into in unto to toward towards within','so thus','only alone','after afterward'
-      ];
-      var GROUP_OF = {};
-      GROUPS.forEach(function (g, gi) {
-        g.split(' ').forEach(function (w) { (GROUP_OF[w] = GROUP_OF[w] || []).push(gi); });
-      });
+      // Regular endings only (says, saying, sons). Other wording goes on the JSON entry, after the gloss.
       function regularForm(t, k) {
         if (t.length < 3 || k.length <= t.length - 1) return false;
         var stems = [t];
@@ -1401,17 +1377,19 @@ import { getFirestore, collection, doc, addDoc, setDoc, updateDoc, deleteDoc, on
         return false;
       }
       function fits(t, k) {
-        if (same(t, k) || regularForm(t, k)) return true;
-        var a = GROUP_OF[t], b = GROUP_OF[k];
-        if (a && b) for (var i = 0; i < a.length; i++) if (b.indexOf(a[i]) > -1) return true;
-        return false;
+        return same(t, k) || regularForm(t, k);
       }
 
       var ents = greek.map(function (raw) {
         var g = normEntry(raw);
         var toks = g.en.split(/[\s\/]+/).map(norm).filter(function (t) { return t; });
+        // Variations: anything after the 4th item in the entry
+        var extra = Array.isArray(raw) ? raw.slice(4) : [].concat(raw.v || []);
+        var alts = extra.join(',').split(/[,\/|]/).map(function (s) {
+          return s.split(/\s+/).map(norm).filter(function (t) { return t; });
+        }).filter(function (a) { return a.length; });
         return {
-          g: g, toks: toks, hits: null,
+          g: g, toks: toks, alts: alts, hits: null,
           late: toks.length > 0 && toks.every(function (t) { return COMMON[t]; }),
           lead: isArticle(g) || (toks.length > 0 && toks.every(function (t) { return LEAD[t]; }))
         };
@@ -1492,11 +1470,30 @@ import { getFirestore, collection, doc, addDoc, setDoc, updateDoc, deleteDoc, on
         if (f > -1) claim(e, f);
       });
 
+      // Pass 3: entries still unmatched try their own variations
+      var last = -1;
+      ents.forEach(function (e) {
+        if (e.hits) { last = e.hits[e.hits.length - 1]; return; }
+        var best = null, bd = 1e9;
+        e.alts.forEach(function (form) {
+          for (var i = 0; i + form.length <= words.length; i++) {
+            var ok = form.every(function (t, j) { return !claimed[i + j] && fits(t, words[i + j].key); });
+            if (!ok) continue;
+            var d = Math.abs(i - (last + 1));
+            if (d < bd) { bd = d; best = form.map(function (t, j) { return i + j; }); }
+          }
+        });
+        if (!best) return;
+        e.hits = best;
+        best.forEach(function (i) { claimed[i] = true; });
+        last = best[best.length - 1];
+      });
+
       // Wrap the matches. Greek words with no English of their own attach to the next matched word.
       var pending = [];
       ents.forEach(function (e) {
         var g = e.g;
-        if (!e.toks.length) { pending = pending.concat(g.words); return; }
+        if (!e.toks.length && !e.hits) { pending = pending.concat(g.words); return; }
         if (e.hits) {
           g.words = pending.concat(g.words);
           pending = [];
