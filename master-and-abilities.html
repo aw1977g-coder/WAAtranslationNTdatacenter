@@ -169,7 +169,7 @@
 }
 .ntg-ch .ntg-text p{color:var(--text)!important;margin:0 0 1.1em!important;text-shadow:0 1px 2px rgba(0,0,0,.55)}
 .ntg-ch .ntg-text sup{color:#b88a2e!important;font-size:13px;font-weight:bold;margin-right:6px;text-shadow:0 0 8px rgba(184,138,46,.35)}
-.ntg-ch .ntg-text .jesus{color:var(--red)!important;text-shadow:0 0 10px rgba(192,97,79,.22), 0 1px 2px rgba(0,0,0,.55)}
+.ntg-ch .ntg-text .jesus{color:var(--red)!important}
 .ntg-ch .ntg-text .gk-w{border-bottom:1px dotted var(--gold)!important}
 .ntg-ch .ntg-text .gk-w:hover{background:rgba(201,168,106,.18)!important}
 
@@ -1445,9 +1445,30 @@ import { getFirestore, collection, doc, addDoc, setDoc, updateDoc, deleteDoc, on
         hits.forEach(function (i) { claimed[i] = true; });
       }
 
+      // Pass 0: exact wording first ("#2" = second time it appears in the verse)
+      ents.filter(function (e) {
+        var m = e.g.en.match(/#(\d+)/);
+        e.nth = m ? Number(m[1]) : 0;
+        return e.toks.length && (!e.late || e.nth || e.toks.length > 1);
+      }).sort(function (a, b) {
+        return (b.nth ? 1 : 0) - (a.nth ? 1 : 0) || b.toks.length - a.toks.length;
+      }).forEach(function (e) {
+        var seen = 0;
+        for (var i = 0; i + e.toks.length <= words.length; i++) {
+          var exact = e.toks.every(function (t, j) { return words[i + j].key === t; });
+          if (!exact) continue;
+          seen++;
+          if (e.nth && seen !== e.nth) continue;
+          if (e.toks.some(function (t, j) { return claimed[i + j]; })) continue;
+          e.hits = e.toks.map(function (t, j) { claimed[i + j] = true; return i + j; });
+          break;
+        }
+      });
+
       // Pass 1: meaningful words first, wherever they sit in the English
       var cursor = 0;
       ents.forEach(function (e) {
+        if (e.hits) { cursor = Math.max(cursor, e.hits[e.hits.length - 1] + 1); return; }
         if (!e.toks.length || e.late) return;
         var f = findNear(e, cursor, 8);
         if (f < 0) return;
@@ -1458,7 +1479,7 @@ import { getFirestore, collection, doc, addDoc, setDoc, updateDoc, deleteDoc, on
 
       // Pass 2: small words (the, and, of, he...) go next to their neighbours
       ents.forEach(function (e, k) {
-        if (!e.toks.length || !e.late) return;
+        if (e.hits || !e.toks.length || !e.late) return;
         var f = -1, i;
         if (e.lead) {
           for (i = k + 1; i < ents.length; i++) if (ents[i].hits) { f = findBefore(e, ents[i].hits[0]); break; }
