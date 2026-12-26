@@ -366,27 +366,43 @@ html::-webkit-scrollbar-thumb:hover{background:#c9a86a}
 #ntg-modal .mb{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
 
 /* ---------- SEO TAGS (H1 / H2) keep the chapter look ---------- */
-html body .ntg-ch h1.ntg-chapter,
-html body .ntg-ch h1.ntg-hero-title{
+/* h1 as the title itself */
+html body .ntg-ch h1.ntg-chapter{
   display:block!important;
-  position:static!important;
-  float:none!important;
   margin:0 0 10px!important;
   padding:0!important;
   background:none!important;
   border:0!important;
   box-shadow:none!important;
-  color:#e0d3b4!important;
-  font-family:Georgia,'Times New Roman',serif!important;
   font-size:var(--title-size)!important;
   font-weight:bold!important;
-  font-style:normal!important;
   line-height:1.1!important;
+  text-transform:none!important;
+}
+/* h1 as a wrapper around the hero lines */
+html body .ntg-ch h1.ntg-hero-title{
+  display:block!important;
+  position:static!important;
+  float:none!important;
+  margin:0!important;
+  padding:0!important;
+  background:none!important;
+  border:0!important;
+  box-shadow:none!important;
+  color:inherit!important;
+  font-family:inherit!important;
+  font-size:inherit!important;
+  font-weight:normal!important;
+  font-style:normal!important;
+  line-height:inherit!important;
   letter-spacing:normal!important;
   text-transform:none!important;
-  text-align:center!important;
-  text-shadow:0 2px 0 #000, 0 4px 14px rgba(0,0,0,.7), 0 0 28px rgba(224,184,79,.22)!important;
+  text-shadow:none!important;
 }
+.ntg-ch h1.ntg-hero-title .ntg-book,
+.ntg-ch h1.ntg-hero-title .ntg-chapter,
+.ntg-ch h1.ntg-hero-title .ntg-subtitle{display:block}
+
 html body .ntg-ch h2.ntg-heading{
   display:block!important;
   float:none!important;
