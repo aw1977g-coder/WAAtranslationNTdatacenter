@@ -1,0 +1,875 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NT Editor: Gloss, Greek JSON and English text</title>
+<style>
+:root{color-scheme:light;--ink:#1b1b1b;--muted:#6b6b6b;--line:#cfcfcf;--blue:#14387f;--num:#8a1f11;
+  --ok:#1b7a3d;--okbg:#eaf6ee;--warn:#a85b00;--warnbg:#fff3df;--bad:#b42318;--badbg:#fde8e6}
+*{box-sizing:border-box}
+body{margin:0;background:#fff;color:var(--ink);font:15px/1.45 "Segoe UI",Arial,sans-serif}
+header{position:sticky;top:0;background:#f2f2ee;border-bottom:1px solid var(--line);padding:8px 14px;z-index:3;
+  display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button,select{font:inherit;background:#fff;border:1px solid var(--line);border-radius:4px;padding:4px 10px}
+button{cursor:pointer} button:disabled{opacity:.4;cursor:default}
+#status{font-size:13px;color:var(--muted)} #flash{font-size:13px;color:var(--blue);font-weight:600}
+main{max-width:1240px;margin:0 auto;padding:10px 14px 40px}
+h2{font:700 21px Georgia,serif;margin:8px 0}
+.card{border:1px solid var(--line);border-radius:6px;margin:12px 0;overflow:hidden}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;background:#f2f2ee;border-bottom:1px solid var(--line);padding:6px 10px}
+.bar b{font-size:15px;margin-right:4px}
+.fname{font-size:13px;color:var(--muted)} .cnt{font-size:13px;color:var(--warn);font-weight:600}
+.body{padding:8px 10px}
+.grid{display:flex;flex-wrap:wrap;border-top:1px solid var(--line);border-left:1px solid var(--line);margin-bottom:6px}
+.col{display:flex;flex-direction:column;align-items:center;gap:1px;width:114px;padding:5px 9px 0;
+  border-right:1px solid var(--line);border-bottom:1px solid var(--line);text-align:center;cursor:default}
+.col:hover{background:#f7f9ff}
+.num{font-size:12px;color:var(--num)} .tr{font-style:italic;font-size:13px}
+.gk{font:21px/1.3 "Gentium Plus","Palatino Linotype",Georgia,serif;color:var(--blue)}
+.gl{font-size:12px;color:var(--muted);flex:1}
+.sub{font-size:11px;color:var(--muted);min-height:15px}
+.en{align-self:stretch;margin:4px -9px 0;padding:3px 6px;font-weight:600;min-height:30px;border-top:3px solid var(--line);color:var(--muted)}
+.en input{width:100%;font:inherit;font-size:14px;font-weight:600;padding:2px 4px;border:1px solid var(--line);border-radius:3px;background:#fff;color:var(--ink)}
+.ok .en{border-color:var(--ok);background:var(--okbg);color:var(--ink)}
+.miss .en,.diff .en{border-color:var(--warn);background:var(--warnbg);color:var(--warn)}
+.diff .en{color:var(--ink)} .none .en{font-weight:400}
+.edited .en input{border-color:var(--blue);box-shadow:inset 0 0 0 1px var(--blue)}
+#allj{margin:0 0 10px;border:1px solid var(--line);border-radius:4px;padding:4px 8px;background:#fafaf7}
+#allj summary{cursor:pointer;font-weight:600;padding:2px 0}
+.jtools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:6px 0}
+#j-msg{font-size:13px;color:var(--blue);font-weight:600}
+#j-all{width:100%;min-height:170px;resize:vertical;font:13px/1.45 Consolas,"Courier New",monospace;padding:6px;border:1px solid var(--line);border-radius:4px;background:#fff;color:var(--ink);white-space:pre;overflow:auto}
+.jrow{display:flex;gap:10px;align-items:flex-start;border-bottom:1px solid var(--line);padding:6px 4px}
+.jrow:first-child{border-top:1px solid var(--line)}
+.jh{width:128px;flex:none;text-align:center}
+.jh .jn{font-size:12px;color:var(--num)} .jh .jt{font-style:italic;font-size:13px}
+.jh .jg{font:21px/1.3 "Gentium Plus","Palatino Linotype",Georgia,serif;color:var(--blue)}
+.jh .jx{font-size:11px;color:var(--muted)}
+.jb{flex:1;min-width:0}
+.jb textarea{width:100%;min-height:68px;resize:vertical;font:13px/1.45 Consolas,"Courier New",monospace;padding:6px;border:1px solid var(--line);border-radius:4px;background:#fff;color:var(--ink)}
+.jrow.edited textarea{border-color:var(--blue);box-shadow:inset 0 0 0 1px var(--blue)}
+.jrow.bad textarea{border-color:var(--bad);background:var(--badbg)}
+.jmsg{font-size:12px;min-height:16px;margin-top:2px;color:var(--warn)}
+.jrow.bad .jmsg{color:var(--bad)}
+.jlab{font-size:10px;letter-spacing:.5px;text-transform:uppercase;color:var(--muted);margin-top:3px}
+.jl{font-size:14px;font-weight:600;color:var(--muted);min-height:20px;word-break:break-word}
+.ok .jl{color:var(--ok)} .diff .jl{color:var(--warn)}
+.sfw{align-self:stretch;margin:2px 0 0}
+.sfw input{width:100%;font:inherit;font-size:13px;padding:2px 4px;border:1px solid var(--line);border-radius:3px;background:#fff;color:var(--ink)}
+.sfw.ed input{border-color:var(--blue);box-shadow:inset 0 0 0 1px var(--blue)}
+.mini{padding:0 6px;font-size:12px;margin:2px 1px 3px}
+.note{font-size:13px;color:var(--muted);margin:2px 0 4px}
+.hold{padding:14px;text-align:center;color:var(--muted);border:2px dashed var(--line);border-radius:4px}
+#msgs{margin:6px 0}
+#msgs div{padding:3px 10px;border-left:4px solid;margin:3px 0;font-size:14px}
+.mok{border-color:var(--ok);background:var(--okbg)} .mwarn{border-color:var(--warn);background:var(--warnbg)}
+.mbad{border-color:var(--bad);background:var(--badbg)}
+#box{width:100%;min-height:130px;padding:12px;font:18px/1.9 Georgia,serif;border:2px solid var(--line);border-radius:4px;resize:vertical}
+#box:focus{outline:none;border-color:var(--blue)}
+.wrap{position:relative;background:#fff}
+#box{position:relative;display:block;background:transparent;overflow-wrap:break-word}
+#marks{position:absolute;top:0;left:0;padding:12px;border:2px solid transparent;font:18px/1.9 Georgia,serif;
+  white-space:pre-wrap;overflow-wrap:break-word;overflow:hidden;color:transparent;pointer-events:none}
+#marks mark{background:#bfe8c9;color:transparent;border-radius:3px}
+#marks mark.on{background:#ffd54a}
+.help{font-size:13px;color:var(--muted);margin:4px 0 8px}
+code{background:#f2f2ee;padding:0 4px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<header>
+  <select id="book" aria-label="Book" disabled></select>
+  <select id="chap" aria-label="Chapter" disabled></select>
+  <select id="verse" aria-label="Verse" disabled></select>
+  <button id="prev" disabled>◀</button>
+  <button id="next" disabled>▶</button>
+  <button id="todo" disabled>Next unsaved</button>
+  <button id="saveall" disabled>Save all</button>
+  <span id="status"></span> <span id="flash"></span>
+</header>
+<input type="file" id="f-gl" accept=".json,.html,.htm" hidden>
+<input type="file" id="f-js" accept=".json" hidden>
+<input type="file" id="f-ch" accept=".html,.htm" hidden>
+<main>
+  <h2 id="title">Three files, one verse</h2>
+
+  <section class="card" id="s1">
+    <div class="bar"><b>1 · Gloss</b>
+      <button id="b-gl">Browse gloss file…</button><span id="n-gl" class="fname">not loaded</span>
+      <button id="s-gl" disabled>Save gloss</button><span id="c-gl" class="cnt"></span></div>
+    <div class="body"><div id="g-gl"></div><div id="note-gl" class="note"></div></div>
+  </section>
+
+  <section class="card" id="s2">
+    <div class="bar"><b>2 · Greek JSON (whole entry)</b>
+      <button id="b-js">Browse Greek JSON…</button><span id="n-js" class="fname">not loaded</span>
+      <button id="s-js" disabled>Save JSON</button><span id="c-js" class="cnt"></span></div>
+    <div class="body">
+      <details id="allj" open><summary>All entries of this chapter in one box (select across them, copy them, or paste several at once)</summary>
+        <div class="jtools"><select id="j-scope" aria-label="Which entries"><option value="ch">Whole chapter</option><option value="v">This verse only</option></select><button id="j-copy" disabled>Copy all entries</button><button id="j-apply" disabled>Apply the entries in this box</button><span id="j-msg"></span></div>
+        <textarea id="j-all" spellcheck="false" wrap="off" placeholder="Pick a chapter to see its entries here."></textarea>
+        <div class="note">One line per entry. Edit lines here, or paste corrected lines (several at once is fine, in any order, with or without the comma), then click “Apply the entries in this box”. Entries that are not in this chapter are applied too, as long as the G number exists in the file.</div>
+      </details>
+      <div id="g-js"></div><div class="note">Each box is the whole entry exactly as it is in the file. Check it. To fix it, edit it here, or paste a corrected entry over it (with or without the <code>"G1080":</code> in front and the comma at the end), then click outside the box. A word that appears several times in the verse is shown once. Only the entries you change are saved, and the rest of the file stays as it was.</div></div>
+  </section>
+
+  <section class="card" id="s3">
+    <div class="bar"><b>3 · English text (NT all chapters)</b>
+      <button id="b-ch">Browse NT all chapters…</button><span id="n-ch" class="fname">not loaded</span>
+      <button id="s-ch" disabled>Save chapters</button><button id="undo" disabled>Undo</button><span id="c-ch" class="cnt"></span></div>
+    <div class="body">
+      <div id="g-ch"></div>
+      <div id="msgs" aria-live="polite"></div>
+      <div class="wrap"><div id="marks" aria-hidden="true"></div><textarea id="box" aria-label="Verse in English" spellcheck="true" disabled></textarea></div>
+      <div class="help">Green words match the surface word under each Greek word: the English of the word as it stands in the verse, taken from the JSON (including unsaved edits). You can change that surface word right in its column. The gloss is compared with the lemma meaning in section 2 instead. Click any column to see its word in yellow. To put a gloss word in, select the English word, then click the column.
+        <code>[j]…[/j]</code> marks the words of Jesus in red; leave those two marks in place.</div>
+      <div id="dup" hidden class="help"></div>
+      <button id="reset" disabled>Put back the file’s version</button>
+    </div>
+  </section>
+</main>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+let html = null, htmlName = '', handle = null;                 /* 3: NT all chapters */
+let master = { NTGreekWords: {}, chapters: {} }, js = null;    /* 2: Greek JSON  js = {name, handle, raw} */
+let curIds = [];                                               /* the different Strong's numbers of the verse on screen */
+let jbase = {};                                                /* original entry of each edited JSON word */
+let gl = null;                                                 /* 1: gloss file */
+let chaps = [], ch = null, v = null, sel = [0, 0], undos = [], lastTyped = null, lit = -1;
+
+/* ================= HTML verse <-> text ================= */
+function toPlain(inner){
+  const doc = new DOMParser().parseFromString('<body>' + inner + '</body>', 'text/html');
+  let out = '';
+  (function walk(node){
+    node.childNodes.forEach(n => {
+      if (n.nodeType === 3) out += n.nodeValue.replace(/[ \t\r\n]+/g, ' ');
+      else if (n.nodeType !== 1) return;
+      else if (n.classList.contains('jesus')){ out += '[j]'; walk(n); out += '[/j]'; }
+      else walk(n);
+    });
+  })(doc.body);
+  return out.trim();
+}
+function toHtml(text){
+  return text.trim().replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .replace(/\[j\]/g, '<span class="jesus">').replace(/\[\/j\]/g, '</span>');
+}
+function problem(text){
+  if (!text.replace(/\[\/?j\]/g, '').trim()) return 'This verse is empty.';
+  let red = false;
+  for (const m of text.match(/\[\/?j\]/g) || []){
+    if ((m === '[j]') === red) return 'A [j] or [/j] mark is missing its partner.';
+    red = !red;
+  }
+  if (red) return 'A [j] mark is never closed with [/j].';
+  if (/[{}\[\]]/.test(text.replace(/\[\/?j\]/g, ''))) return 'Take out the brackets or braces: the verse should be plain English.';
+  return '';
+}
+
+/* ================= the three word sources ================= */
+const greek = (c, x) => ((master.chapters[c.key] || {})[x.n]) || [];
+const load = x => { if (x.text == null){ x.orig = x.text = toPlain(x.inner); } };
+const same = (a, b) => a.trim().toLowerCase() === b.trim().toLowerCase();
+/* 2 JSON. Each entry holds two different English words:
+   SURFACE word = the English of the word as it stands in the verse. The verse is matched with this one.
+                  It is read from a (surface) bracket if the entry has one, otherwise from the word after the dash in the
+                  (lemma) bracket (how the file is written today, e.g. [egennēsen - fathered]), otherwise from the last value.
+   LEMMA word   = the last value of the entry (the dictionary meaning, e.g. "father"). The gloss is compared with this one.
+   The lemma and root text of the Greek is never touched. Only the surface word's own spot, or the last value, is changed. */
+const SURF = /(\(surface\)\s*\[[^\]]*? - )([^\]]*)(\])/;
+const LEMMA = /(\(lemma\)\s*\[[^\]]*? - )([^\]]*)(\])/;
+function jWord(g){                                             /* surface word */
+  const w = master.NTGreekWords[g] || [], t = w[0] || '';
+  const m = t.match(SURF) || t.match(LEMMA);
+  return (m && m[2].trim()) || (w[3] || '').trim();
+}
+const lWord = g => ((master.NTGreekWords[g] || [])[3] || '').trim();   /* lemma word */
+function setJ(g, word){                                        /* change the surface word */
+  const w = master.NTGreekWords[g]; if (!w) return;
+  if (!jbase[g]) jbase[g] = w.slice();
+  const t = w[0] || '';
+  if (SURF.test(t)) w[0] = t.replace(SURF, (m, a, y, b) => a + word + b);
+  else if (LEMMA.test(t)) w[0] = t.replace(LEMMA, (m, a, y, b) => a + word + b);
+  else w[3] = word;
+  if (JSON.stringify(w) === JSON.stringify(jbase[g])) delete jbase[g];
+}
+function setL(g, word){                                        /* change the lemma word (last value) */
+  const w = master.NTGreekWords[g]; if (!w) return;
+  if (!jbase[g]) jbase[g] = w.slice();
+  w[3] = word;
+  if (JSON.stringify(w) === JSON.stringify(jbase[g])) delete jbase[g];
+}
+const jEdited = g => !!jbase[g];
+/* 1 gloss */
+const glWord = g => (gl && gl.map[g]) || '';
+const glEdited = g => !!gl && (gl.orig[g] || '') !== (gl.map[g] || '');
+/* what the verse is checked against: the JSON surface word; the gloss only if the JSON has none */
+const eff = g => jWord(g) || glWord(g);
+
+/* ================= matching the gloss in the verse ================= */
+/* Words English often leaves out. They ride along with the word beside them, so they are not counted as missing.
+   'next' = goes with the word after it, 'prev' = goes with the word before it. Add more Strong's numbers here. */
+const RIDES = { G3588: 'next', G1161: 'prev', G3303: 'prev', G5037: 'prev' };
+const ALSO = { G1161: ['and', 'but', 'now', 'then'] };
+function matches(c, x){
+  const used = [], free = (s, e) => !used.some(u => s < u[1] && e > u[0]);
+  let last = 0;
+  const list = greek(c, x).map(g => {
+    let at = null;
+    const parts = !RIDES[g] && eff(g).replace(/^(to|I)\s+/i, '').match(/[\p{L}\p{N}’'\-]+/gu);
+    if (parts){
+      const body = parts.map(p => p.replace(/-/g, '\\-').replace(/[’']/g, '[’\']') + '(?:s|es|d|ed|ing)?').join('\\s+');
+      const all = [...x.text.matchAll(new RegExp('(?<![\\p{L}\\p{N}\\[/])' + body + '(?![\\p{L}\\p{N}\\]])', 'giu'))]
+        .map(m => [m.index, m.index + m[0].length]).filter(p => free(...p));
+      at = all.find(p => p[0] >= last) || all[0] || null;
+      if (at){ used.push(at); last = at[1]; }
+    }
+    return { g, at };
+  });
+  list.forEach((r, i) => {
+    const way = RIDES[r.g]; if (!way) return;
+    const d = way === 'next' ? 1 : -1;
+    let j = i + d;
+    while (list[j] && RIDES[list[j].g]) j += d;
+    r.host = list[j] || null;
+    if (!r.host || !r.host.at) return;
+    const before = x.text.slice(0, r.host.at[0]).match(/([\p{L}’']+)(\s+|\s*\[\/?j\]\s*)$/u);
+    if (!before) return;
+    const words = [eff(r.g), ...(ALSO[r.g] || [])].map(w => w.toLowerCase());
+    const s = before.index, e = s + before[1].length;
+    if (words.includes(before[1].toLowerCase()) && free(s, e)) used.push(r.at = [s, e]);
+  });
+  list.forEach(r => {
+    r.hit = r.at ? x.text.slice(...r.at) : '';
+    r.joined = !r.at && r.host && r.host.at ? x.text.slice(...r.host.at) : '';
+  });
+  return list;
+}
+function paint(list){
+  const box = $('box'), m = $('marks'), t = v.text;
+  m.textContent = ''; m.style.width = box.offsetWidth + 'px'; m.style.height = box.offsetHeight + 'px';
+  let pos = 0;
+  list.map((x, i) => [x.at || (i === lit && x.joined ? x.host.at : null), i])
+    .filter(p => p[0] && !(list[lit] && list[lit].joined && p[1] !== lit && p[0] === list[lit].host.at))
+    .sort((a, b) => a[0][0] - b[0][0]).forEach(([at, i]) => {
+      const k = document.createElement('mark');
+      k.textContent = t.slice(...at); if (i === lit) k.className = 'on';
+      m.append(t.slice(pos, at[0]), k); pos = at[1];
+    });
+  m.append(t.slice(pos) + ' '); m.scrollTop = box.scrollTop;
+}
+
+/* ================= screen ================= */
+function div(cls, text){ const d = document.createElement('div'); d.className = cls; d.textContent = text; return d; }
+function btn(text, act, g, i, title){
+  const b = document.createElement('button'); b.type = 'button'; b.className = 'mini'; b.textContent = text;
+  b.dataset.act = act; b.dataset.g = g; b.dataset.i = i; if (title) b.title = title; return b;
+}
+function options(s, list, value){
+  s.textContent = '';
+  list.forEach(([val, label]) => s.add(new Option(label, val)));
+  s.value = value;
+}
+const live = () => chaps.filter(c => !c.deleted);
+const chCount = () => chaps.reduce((n, c) => n + c.verses.filter(x => x.text !== x.orig).length, 0) + chaps.filter(c => c.deleted).length;
+const chDirty = () => chCount() > 0;
+const glKeys = () => gl ? Object.keys(gl.map).filter(g => glEdited(g)) : [];
+const jKeys = () => Object.keys(jbase);
+const anyDirty = () => chDirty() || glKeys().length || jKeys().length;
+const lemmaGreek = w => ((w[0] || '').match(/(?:^|\/)\s*([^/]*?)\s*\(lemma\)/) || [])[1] || (w[0] || '').split(' (surface)')[0];
+const prefix = w => ((w[0] || '').match(/\(lemma\)\s*\[([^\]]*?) - /) || [])[1] || '';
+
+function col(cls, g, i, w){
+  const c = document.createElement('div'); c.className = 'col ' + cls; c.dataset.g = g; c.dataset.i = i; c.title = w ? w[0] : g;
+  return c;
+}
+function field(kind, g, i, value, disabled, ph){
+  const e = div('en', ''), inp = document.createElement('input');
+  inp.type = 'text'; inp.value = value; inp.dataset.kind = kind; inp.dataset.g = g; inp.dataset.i = i;
+  inp.disabled = disabled; inp.placeholder = ph || ''; inp.spellcheck = false; e.append(inp); return e;
+}
+
+function renderGloss(ids){
+  const box = $('g-gl'); box.textContent = '';
+  if (!ids) return box.append(div('hold', 'Browse the NT all chapters file to pick a verse.'));
+  const grid = div('grid', '');
+  let ok = 0, diff = 0, miss = 0;
+  ids.forEach((g, i) => {
+    const w = master.NTGreekWords[g], gw = glWord(g), jw = lWord(g);
+    const st = !gl ? 'none' : !gw ? 'miss' : (jw && !same(gw, jw)) ? 'diff' : 'ok';
+    if (gl){ if (st === 'ok') ok++; else if (st === 'diff') diff++; else miss++; }
+    const c = col(st + (glEdited(g) ? ' edited' : ''), g, i, w);
+    c.append(div('num', g), div('tr', w ? w[1] : ''), div('gk', w ? lemmaGreek(w) : '?'),
+      field('gl', g, i, gw, !gl, gl ? 'not in gloss' : 'no gloss file'));
+    c.append(div('jlab', 'JSON lemma'));
+    const sub = div('jl', !w ? 'not in JSON' : (st === 'ok' ? '✓ ' : st === 'diff' ? '≠ ' : '') + (jw || '—'));
+    sub.title = 'The lemma word in the loaded Greek JSON (the last value of the entry)';
+    c.append(sub);
+    if (st === 'diff') c.append(btn('= JSON', 'toGloss', g, i, 'Put the JSON lemma word into the gloss'));
+    else if (glEdited(g)) c.append(btn('↶ undo', 'undoGl', g, i, 'Put back the gloss file’s word'));
+    grid.append(c);
+  });
+  box.append(grid);
+  $('note-gl').textContent = gl && ids.length ? 'This verse: ' + ok + ' agree with the JSON lemma, ' + diff + ' differ, ' + miss + ' not in the gloss yet.' : '';
+}
+function copyText(txt){
+  const fallback = () => { const t = document.createElement('textarea'); t.value = txt; t.style.cssText = 'position:fixed;opacity:0';
+    document.body.append(t); t.select(); try { document.execCommand('copy'); } catch (e){} t.remove(); };
+  return (navigator.clipboard && window.isSecureContext ? navigator.clipboard.writeText(txt) : Promise.reject()).catch(fallback);
+}
+/* find every  "G123": [ ... ]  in a pasted block, whatever the line breaks, and read each one */
+function parseMany(txt){
+  const out = [], errs = [], re = /"(G\d+)"\s*:\s*\[/g; let m;
+  while ((m = re.exec(txt))){
+    const s0 = m.index + m[0].length - 1; let i = s0 + 1, inStr = false;
+    for (; i < txt.length; i++){
+      const c = txt[i];
+      if (inStr){ if (c === '\\') i++; else if (c === '"') inStr = false; }
+      else if (c === '"') inStr = true;
+      else if (c === ']') break;
+    }
+    if (i >= txt.length){ errs.push(m[1] + ': the [ is never closed'); break; }
+    const r = parseEntry(txt.slice(s0, i + 1), m[1]);
+    if (r.err) errs.push(m[1] + ': ' + r.err); else out.push({ g: m[1], a: r.a, warn: r.warn });
+    re.lastIndex = i + 1;
+  }
+  return { out, errs };
+}
+/* the Strong's numbers shown in the box: the whole chapter (first appearance order) or just the verse on screen */
+function boxIds(){
+  if (!v) return [];
+  let ids = curIds;
+  if ($('j-scope').value === 'ch'){
+    const c = master.chapters[ch.key] || {};
+    ids = [...new Set(Object.keys(c).sort((a, b) => a - b).flatMap(n => c[n]))];
+  }
+  return ids.filter(g => master.NTGreekWords[g]);
+}
+function syncAll(){
+  const ta = $('j-all'); if (!ta) return;
+  const key = v ? ch.key + ($('j-scope').value === 'ch' ? '' : ':' + v.n) : '';
+  const have = boxIds();
+  if (ta.dataset.key !== key || ta.dataset.dirty !== '1'){
+    ta.value = have.map(entryText).join('\n'); ta.dataset.key = key; ta.dataset.dirty = '';
+    if (ta.dataset.key !== key || !ta.dataset.dirty) $('j-msg').textContent = '';
+  }
+  $('j-copy').disabled = !have.length; $('j-apply').disabled = !have.length;
+}
+/* the whole entry as one line, the way it is in the file */
+const entryText = g => JSON.stringify(g) + ': [' + (master.NTGreekWords[g] || []).map(x => JSON.stringify(x)).join(',') + '],';
+/* read a pasted entry: with or without "G1080": in front and a comma at the end */
+function parseEntry(txt, g){
+  let t = txt.trim().replace(/,\s*$/, '');
+  const m = t.match(/^"(G\d+)"\s*:\s*/);
+  if (m){ if (m[1] !== g) return { err: 'That entry is for ' + m[1] + ', but this box is for ' + g + '.' }; t = t.slice(m[0].length); }
+  let a;
+  try { a = JSON.parse(t); } catch (e){ return { err: 'Not valid JSON yet: ' + e.message }; }
+  if (!Array.isArray(a) || a.length < 4 || a.some(x => typeof x !== 'string'))
+    return { err: 'An entry needs 4 text values in [ ]: the Greek, the transliteration, the number and the meaning.' };
+  return { a, warn: a[2].trim() !== g.slice(1) ? 'The number inside the entry (' + a[2] + ') is not ' + g.slice(1) + '.' : '' };
+}
+function setEntry(g, arr){
+  if (!master.NTGreekWords[g]) return;
+  if (!jbase[g]) jbase[g] = master.NTGreekWords[g].slice();
+  master.NTGreekWords[g] = arr;
+  if (JSON.stringify(arr) === JSON.stringify(jbase[g])) delete jbase[g];
+}
+function renderJson(ids){
+  const box = $('g-js'); box.textContent = '';
+  if (!ids) return box.append(div('hold', 'Browse the NT all chapters file to pick a verse.'));
+  if (!ids.length) return box.append(div('hold', Object.keys(master.chapters).length ? 'The Greek JSON has no words for this verse.' : 'Browse your Greek JSON.'));
+  const rows = div('', ''), seen = {};
+  ids.forEach(g => seen[g] = (seen[g] || 0) + 1);
+  const shown = new Set();
+  ids.forEach((g, i) => {
+    if (shown.has(g)) return; shown.add(g);
+    const w = master.NTGreekWords[g], gw = glWord(g), jw = lWord(g);
+    const diff = !!(w && gl && gw && !same(gw, jw));
+    const r = div('jrow' + (jEdited(g) ? ' edited' : ''), '');
+    const h = div('jh', '');
+    h.append(div('jn', g), div('jt', w ? w[1] : ''), div('jg', w ? w[0].split(' (surface)')[0] : '?'),
+      div('jx', seen[g] > 1 ? seen[g] + ' times in this verse' : ''));
+    const b = div('jb', '');
+    if (!w){ b.append(div('jmsg', 'Not in the word list.')); }
+    else {
+      const ta = document.createElement('textarea');
+      ta.value = entryText(g); ta.dataset.kind = 'je'; ta.dataset.g = g; ta.spellcheck = false; ta.wrap = 'soft';
+      b.append(ta, div('jmsg', diff ? 'Gloss says “' + gw + '”, the entry’s last value says “' + jw + '”.' : ''));
+      b.append(btn('Copy', 'copyJ', g, i, 'Copy this entry'));
+      if (diff) b.append(btn('= gloss', 'toJson', g, i, 'Put the gloss word into the entry’s last value'));
+      if (jEdited(g)) b.append(btn('↶ undo', 'undoJs', g, i, 'Put back the JSON file’s entry'));
+    }
+    r.append(h, b); rows.append(r);
+  });
+  box.append(rows);
+}
+function surfaceBox(g, i){
+  const e = div('sfw' + (jEdited(g) ? ' ed' : ''), ''), inp = document.createElement('input');
+  inp.type = 'text'; inp.value = eff(g); inp.dataset.kind = 'sf'; inp.dataset.g = g; inp.dataset.i = i;
+  inp.spellcheck = false; inp.title = 'Surface word: the English of this word as it stands in the verse'; e.append(inp); return e;
+}
+function renderText(list){
+  const box = $('g-ch'); box.textContent = '';
+  if (!list) return box.append(div('hold', 'Browse the NT all chapters file.'));
+  const grid = div('grid', '');
+  list.forEach(({ g, hit, joined, host }, i) => {
+    const w = master.NTGreekWords[g];
+    const c = col(hit || joined ? 'ok' : host !== undefined ? 'none' : 'miss', g, i, w);
+    c.append(div('num', g), div('tr', w ? w[1] : ''), div('gk', w ? w[0].split(' (surface)')[0] : '?'),
+      w ? surfaceBox(g, i) : div('gl', 'not in word list'), div('en', hit || (joined ? 'with ' + joined : '—')));
+    grid.append(c);
+  });
+  box.append(grid);
+}
+
+function refresh(){
+  const a = document.activeElement, keep = a && a.dataset && a.dataset.kind ? { k: a.dataset.kind, i: a.dataset.i, s: a.selectionStart, e: a.selectionEnd } : null;
+  const msgs = $('msgs'); msgs.textContent = '';
+  if (!v){
+    curIds = []; renderGloss(null); renderJson(null); renderText(null);
+  } else {
+    const list = matches(ch, v), ids = list.map(x => x.g);
+    curIds = [...new Set(ids)];
+    renderGloss(ids); renderJson(ids); renderText(list);
+    const say = (cls, t) => msgs.append(div(cls, t));
+    const bad = problem(v.text);
+    if (bad) say('mbad', bad);
+    const missing = list.filter(x => !x.hit && x.host === undefined);
+    if (missing.length) say('mwarn', 'Missing from the verse (' + missing.length + '): ' + missing.map(x => x.g + ' ' + eff(x.g)).join(', '));
+    else if (list.length) say('mok', 'All good. Nothing is missing from this verse.');
+    else say('mwarn', Object.keys(master.chapters).length ? 'The Greek JSON has no words for this verse.' : 'Browse the Greek JSON to see the Greek words for this verse.');
+    paint(list);
+  }
+  syncAll();
+  const nc = chCount(), ng = glKeys().length, nj = jKeys().length;
+  $('c-ch').textContent = nc ? nc + ' unsaved' : ''; $('c-gl').textContent = ng ? ng + ' unsaved' : ''; $('c-js').textContent = nj ? nj + ' unsaved' : '';
+  $('s-ch').disabled = !html; $('s-gl').disabled = !gl; $('s-js').disabled = !js; $('saveall').disabled = !anyDirty();
+  $('status').textContent = anyDirty() ? 'Unsaved changes' : (html || gl || js ? 'Saved' : '');
+  $('undo').disabled = !undos.length;
+  if (keep){
+    const f = document.querySelector('input[data-kind="' + keep.k + '"][data-i="' + keep.i + '"]');
+    if (f){ f.focus(); try { f.setSelectionRange(keep.s, keep.e); } catch (e){} }
+  }
+}
+function flash(t){ $('flash').textContent = t || ''; }
+
+function show(){
+  const L = live();
+  options($('book'), [...new Set(L.map(c => c.book))].map(b => [b, b]), ch.book);
+  const sameBook = L.filter(c => c.book === ch.book);
+  options($('chap'), sameBook.map(c => {
+    const copies = sameBook.filter(x => x.key === c.key);
+    return [c.i, 'Chapter ' + c.num + (copies.length > 1 ? ' (copy ' + (copies.indexOf(c) + 1) + ')' : '')];
+  }), ch.i);
+  options($('verse'), ch.verses.map((x, i) => [i, 'Verse ' + x.n]), ch.verses.indexOf(v));
+  const copies = L.filter(c => c.key === ch.key), dup = $('dup');
+  dup.hidden = copies.length < 2; dup.textContent = '';
+  if (!dup.hidden){
+    const b = document.createElement('button'); b.textContent = 'Remove this copy'; b.disabled = !ch.unit; b.onclick = removeCopy;
+    dup.append('This chapter is in the file ' + copies.length + ' times. ', b);
+  }
+  $('title').textContent = ch.book + ' ' + ch.num + ':' + v.n;
+  load(v); $('box').value = v.text; $('box').disabled = false; $('reset').disabled = false;
+  refresh();
+}
+
+/* ================= editing the verse ================= */
+function change(text, typing){
+  if (text === v.text) return;
+  if (!typing || lastTyped !== v){
+    const x = v, c = ch, before = v.text;
+    undos.push(() => { x.text = before; ch = c; v = x; });
+  }
+  lastTyped = typing ? v : null;
+  v.text = text; $('box').value = text; flash(''); refresh();
+}
+function place(g){
+  const word = eff(g).split(/[,;]/)[0].replace(/^to\s+/i, '').trim(), t = v.text;
+  let [a, b] = sel || [0, 0];
+  while (a < b && /\s/.test(t[a])) a++;
+  while (b > a && /\s/.test(t[b - 1])) b--;
+  if (/\p{Script=Greek}/u.test(word)){ flash('That gloss is still Greek, so nothing was changed.'); return; }
+  if (!word || a === b){ flash('Select the English word you want to replace first.'); return; }
+  change(t.slice(0, a) + word + t.slice(b));
+  $('box').focus(); $('box').setSelectionRange(a + word.length, a + word.length); sel = null;
+}
+function go(c, x){ ch = c; v = x || c.verses[0]; sel = null; lit = -1; lastTyped = null; show(); }
+function step(d){
+  const i = ch.verses.indexOf(v) + d;
+  if (ch.verses[i]) return go(ch, ch.verses[i]);
+  const L = live(), c = L[L.indexOf(ch) + d];
+  if (c) go(c, c.verses[d > 0 ? 0 : c.verses.length - 1]);
+}
+function nextTodo(){
+  const all = live().flatMap(c => c.verses.map(x => [c, x]));
+  const i = all.findIndex(p => p[1] === v);
+  const hit = all.slice(i + 1).concat(all.slice(0, i + 1)).find(p => p[1].text !== p[1].orig);
+  if (hit) go(...hit); else flash('No unsaved verses.');
+}
+function removeCopy(){
+  if (!confirm('Remove this copy of the chapter from the file when you save?')) return;
+  const c = ch; c.deleted = true;
+  undos.push(() => { c.deleted = false; ch = c; v = c.verses[0]; });
+  go(live().find(x => x.key === c.key));
+}
+
+/* ================= 3: NT all chapters file ================= */
+function parseHtml(){
+  chaps = []; undos = [];
+  const starts = [...html.matchAll(/<div class="ntg-ch">/g)].map(m => m.index);
+  starts.forEach((s, i) => {
+    const b = html.slice(s, i + 1 < starts.length ? starts[i + 1] : html.length);
+    const book = ((b.match(/class="ntg-book">([\s\S]*?)</) || [])[1] || '?').trim();
+    const num = +((b.match(/class="ntg-chapter">\s*Chapter\s+(\d+)\s*</) || [])[1] || 1);
+    let unit = null;
+    const lead = html.slice(Math.max(0, s - 300), s).match(/(<!--(?:(?!-->)[\s\S])*-->)\s*$/);
+    for (const m of b.matchAll(/<!--[\s\S]*?-->/g))
+      if (/end of/i.test(m[0])){ unit = { s: lead && /chapter/i.test(lead[1]) ? s - lead[0].length : s, e: s + m.index + m[0].length }; break; }
+    const verses = [...b.matchAll(/<p>\s*<sup>(\d+)<\/sup>([\s\S]*?)<\/p>/g)].map(m =>
+      ({ n: +m[1], start: s + m.index, end: s + m.index + m[0].length, inner: m[2].trim(), text: null, orig: null }));
+    verses.forEach(load);
+    if (verses.length) chaps.push({ i, book, num, key: book.toLowerCase().replace(/\s+/g, '-') + '-' + num, verses, unit, deleted: false });
+  });
+}
+function chOutput(){
+  const reps = [];
+  chaps.forEach(c => {
+    if (c.deleted) reps.push({ s: c.unit.s, e: c.unit.e, t: '' });
+    else c.verses.forEach(x => { if (x.text !== x.orig) reps.push({ s: x.start, e: x.end, t: '<p><sup>' + x.n + '</sup> ' + toHtml(x.text) + '</p>' }); });
+  });
+  let out = '', pos = 0;
+  reps.sort((a, b) => a.s - b.s).forEach(r => { if (r.s >= pos){ out += html.slice(pos, r.s) + r.t; pos = r.e; } });
+  return (out + html.slice(pos)).replace(/<span data-s="G\d+">([^<]*)<\/span>/g, '$1');
+}
+/* writes into the browsed file, or downloads a copy when the browser cannot write to it */
+async function put(h, name, before, out, mime){
+  if (h){
+    try {
+      if (await h.requestPermission({ mode: 'readwrite' }) !== 'granted') throw new Error('Permission was not given.');
+      if (await (await h.getFile()).text() !== before && !confirm(name + ' was changed after you browsed it. Saving now will overwrite those newer changes. Save anyway?')) return false;
+      const w = await h.createWritable(); await w.write(out); await w.close();
+    } catch (e){ alert('NOT saved. ' + e.message); return false; }
+    return true;
+  }
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([out], { type: mime })); a.download = name;
+  document.body.append(a); a.click(); a.remove();
+  return true;
+}
+async function saveCh(){
+  if (!html || !chDirty()) return true;
+  for (const c of live()) for (const x of c.verses){
+    if (x.text !== x.orig && problem(x.text)){ go(c, x); alert(problem(x.text)); return false; }
+  }
+  const out = chOutput(), keep = ch ? [ch.key, v.n] : null;
+  if (!await put(handle, htmlName, html, out, 'text/html')) return false;
+  html = out; parseHtml();
+  const c = keep && chaps.find(x => x.key === keep[0]) || chaps[0];
+  go(c, c.verses.find(x => keep && x.n === keep[1]));
+  flash(handle ? 'Chapters saved.' : 'Downloaded a copy of ' + htmlName + '. Your original file was not changed.');
+  return true;
+}
+
+/* ================= 2: Greek JSON ================= */
+/* changes only the entries you edited, so the rest of the file stays exactly as it was */
+function patchJson(raw, keys){
+  const reps = [];
+  for (const g of keys){
+    const m = new RegExp('"' + g + '"\\s*:\\s*\\[').exec(raw);
+    if (!m) throw new Error('Could not find ' + g + ' in the file.');
+    const s = m.index + m[0].length - 1;
+    let i = s + 1, inStr = false;
+    for (; i < raw.length; i++){
+      const ch2 = raw[i];
+      if (inStr){ if (ch2 === '\\') i++; else if (ch2 === '"') inStr = false; }
+      else if (ch2 === '"') inStr = true;
+      else if (ch2 === ']') break;
+    }
+    const old = raw.slice(s, i + 1), sep = old.includes('", "') ? ', ' : ',';
+    reps.push({ s, e: i + 1, t: '[' + master.NTGreekWords[g].map(x => JSON.stringify(x)).join(sep) + ']' });
+  }
+  let out = raw;
+  reps.sort((a, b) => b.s - a.s).forEach(r => { out = out.slice(0, r.s) + r.t + out.slice(r.e); });
+  return out;
+}
+async function saveJs(){
+  if (!js || !jKeys().length) return true;
+  let out;
+  try { out = patchJson(js.raw, jKeys()); JSON.parse(out); }
+  catch (e){ alert('NOT saved. ' + e.message); return false; }
+  if (!await put(js.handle, js.name, js.raw, out, 'application/json')) return false;
+  js.raw = out; jbase = {};
+  flash(js.handle ? 'JSON saved.' : 'Downloaded a copy of ' + js.name + '. Your original file was not changed.');
+  return true;
+}
+function takeJs(raw, name, h){
+  let j;
+  try { j = JSON.parse(raw.replace(/^\uFEFF/, '')); } catch (e){ alert('That JSON file could not be read. ' + e.message); return false; }
+  if (!j || !j.NTGreekWords || !j.chapters){ alert('Choose your chaptermasterGreek.json file. It needs NTGreekWords and chapters.'); return false; }
+  master = { NTGreekWords: j.NTGreekWords, chapters: j.chapters }; jbase = {};
+  js = { name, handle: h || null, raw };
+  $('n-js').textContent = name + ' (loaded ' + new Date().toLocaleTimeString() + ')';
+  return true;
+}
+
+/* ================= 1: gloss file ================= */
+const isId = k => /^G?\d+$/i.test(String(k).trim());
+const nid = k => 'G' + String(k).trim().replace(/^G/i, '');
+const WK = ['english', 'gloss', 'word', 'meaning', 'en', 'definition', 'translation', 'def'];
+function readGloss(o){
+  if (Array.isArray(o)){
+    const rows = o.filter(r => r && typeof r === 'object' && !Array.isArray(r)); if (!rows.length) return null;
+    const idKey = Object.keys(rows[0]).find(k => rows.filter(r => isId(r[k])).length >= rows.length * .8);
+    const wKey = Object.keys(rows[0]).find(k => WK.includes(k.toLowerCase()));
+    if (!idKey || !wKey) return null;
+    const map = {}; rows.forEach(r => { if (isId(r[idKey])) map[nid(r[idKey])] = String(r[wKey] == null ? '' : r[wKey]); });
+    return { shape: 'rows', map, idKey, wKey, obj: o, idStyle: typeof rows[0][idKey] === 'number' ? 'n' : /^G/i.test(String(rows[0][idKey])) ? 'G' : 'p' };
+  }
+  if (o && typeof o === 'object'){
+    if (o.gloss && typeof o.gloss === 'object' && !Array.isArray(o.gloss)){ const r = readGloss(o.gloss); if (r && r.shape === 'map') return { ...r, shape: 'wrapped', outer: o }; }
+    const ks = Object.keys(o);
+    if (ks.length && ks.filter(isId).length >= ks.length * .8 && ks.filter(isId).every(k => typeof o[k] === 'string')){
+      const map = {}; ks.filter(isId).forEach(k => map[nid(k)] = o[k]);
+      const nums = ks.map(k => +String(k).replace(/^G/i, ''));
+      return { shape: 'map', map, obj: o, idStyle: /^G/i.test(ks[0]) ? 'G' : 'p', sorted: nums.every((n, i) => !i || n >= nums[i - 1]) };
+    }
+  }
+  return null;
+}
+function matchBracket(t, i){
+  const open = t[i], close = open === '{' ? '}' : ']'; let d = 0, q = null;
+  for (let k = i; k < t.length; k++){
+    const c = t[k];
+    if (q){ if (c === '\\') k++; else if (c === q) q = null; continue; }
+    if (c === '"' || c === "'") q = c; else if (c === open) d++; else if (c === close && --d === 0) return k;
+  }
+  return -1;
+}
+const decEl = document.createElement('textarea');
+const dec = s => { if (!s.includes('&')) return s; decEl.innerHTML = s; return decEl.value; };
+const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/'/g, '&#x27;');
+/* your gloss page: <tr><td>G11</td><td>Greek</td><td>translit</td><td>English</td></tr> */
+function readTable(text){
+  const rows = [], map = {};
+  for (const m of text.matchAll(/(<tr><td>(G\d+)<\/td><td>[^<]*<\/td><td>[^<]*<\/td><td>)([^<]*)(<\/td><\/tr>)/g)){
+    const s = m.index + m[1].length; rows.push({ g: m[2], n: +m[2].slice(1), row: m.index, s, e: s + m[3].length });
+    map[m[2]] = dec(m[3]);
+  }
+  return rows.length >= 20 ? { shape: 'table', map, rows, obj: null } : null;
+}
+function parseGloss(raw, name){
+  const text = raw.replace(/^\uFEFF/, ''), tryJ = s => { try { return JSON.parse(s); } catch (e){ return undefined; } };
+  if (!/\.html?$/i.test(name)){
+    const o = tryJ(text), r = o === undefined ? null : readGloss(o);
+    return r && { ...r, text, start: 0, end: text.length };
+  }
+  const tb = readTable(text); if (tb) return { ...tb, text, start: 0, end: 0 };
+  for (const m of text.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)){
+    const body = m[1], lead = body.length - body.trimStart().length, s = m.index + m[0].indexOf(body) + lead;
+    const lit = body.trim(), o = tryJ(lit), r = o === undefined ? null : readGloss(o);
+    if (r) return { ...r, text, start: s, end: s + lit.length };
+    for (const k of lit.matchAll(/=\s*([\[{])/g)){            /* a JS list such as  const GLOSS = {...}  */
+      const a = k.index + k[0].length - 1, b = matchBracket(lit, a); if (b < 0) continue;
+      const o2 = tryJ(lit.slice(a, b + 1)), r2 = o2 === undefined ? null : readGloss(o2);
+      if (r2) return { ...r2, text, start: s + a, end: s + b + 1 };
+    }
+  }
+  return null;
+}
+function glSerialize(){
+  const g = gl, M = g.map;
+  const idOf = k => g.idStyle === 'G' ? k : k.slice(1);
+  let obj;
+  if (g.shape === 'rows'){
+    const have = new Set();
+    obj = g.obj.map(r => {
+      if (!r || !isId(r[g.idKey])) return r;
+      const k = nid(r[g.idKey]); have.add(k);
+      return k in M ? { ...r, [g.wKey]: M[k] } : r;
+    });
+    Object.keys(M).filter(k => !have.has(k) && M[k]).sort((a, b) => a.slice(1) - b.slice(1)).forEach(k =>
+      obj.push({ [g.idKey]: g.idStyle === 'n' ? +k.slice(1) : idOf(k), [g.wKey]: M[k] }));
+  } else {
+    const out = {};
+    Object.keys(g.obj.gloss || g.obj).forEach(k => { if (isId(k)) out[k] = nid(k) in M ? M[nid(k)] : (g.obj.gloss || g.obj)[k]; else out[k] = (g.obj.gloss || g.obj)[k]; });
+    const have = new Set(Object.keys(out).filter(isId).map(nid));
+    Object.keys(M).filter(k => !have.has(k) && M[k]).forEach(k => out[idOf(k)] = M[k]);
+    let o2 = out;
+    if (g.sorted){ o2 = {}; Object.keys(out).sort((a, b) => (isId(a) && isId(b)) ? nid(a).slice(1) - nid(b).slice(1) : 0).forEach(k => o2[k] = out[k]); }
+    obj = g.shape === 'wrapped' ? { ...g.outer, gloss: o2 } : o2;
+  }
+  const lit = g.text.slice(g.start, g.end), ind = (lit.match(/\n([ \t]+)\S/) || [])[1];
+  let s = JSON.stringify(obj, null, lit.includes('\n') ? (ind || 2) : 0);
+  if (lit.includes('\r\n')) s = s.replace(/\n/g, '\r\n');
+  return s;
+}
+function glBuild(){
+  if (gl.shape !== 'table'){ const lit = glSerialize(); return gl.text.slice(0, gl.start) + lit + gl.text.slice(gl.end); }
+  const ops = [], have = new Set(gl.rows.map(r => r.g));
+  gl.rows.forEach(r => { if (glEdited(r.g)) ops.push({ s: r.s, e: r.e, t: esc(gl.map[r.g]) }); });
+  const adds = Object.keys(gl.map).filter(g => !have.has(g) && gl.map[g].trim()).sort((a, b) => a.slice(1) - b.slice(1));
+  const at = {};
+  adds.forEach(g => {
+    const w = master.NTGreekWords[g] || [], next = gl.rows.find(r => r.n > +g.slice(1));
+    const pos = next ? next.row : gl.text.lastIndexOf('</table>');
+    (at[pos] = at[pos] || []).push('<tr><td>' + g + '</td><td>' + esc(w.length ? lemmaGreek(w) : '') + '</td><td>' + esc(w[1] || '') + '</td><td>' + esc(gl.map[g].trim()) + '</td></tr>\n');
+  });
+  Object.keys(at).forEach(p => ops.push({ s: +p, e: +p, t: at[p].join('') }));
+  let out = gl.text;
+  ops.sort((a, b) => b.s - a.s).forEach(o => { out = out.slice(0, o.s) + o.t + out.slice(o.e); });
+  return out;
+}
+async function saveGl(){
+  if (!gl || !glKeys().length) return true;
+  const out = glBuild();
+  if (!await put(gl.handle, gl.name, gl.raw, out, /\.html?$/i.test(gl.name) ? 'text/html' : 'application/json')) return false;
+  const r = parseGloss(out, gl.name);
+  if (!r){ alert('Saved, but the file could not be read back. Check it before using it.'); return true; }
+  gl = { ...r, name: gl.name, handle: gl.handle, raw: out, orig: { ...r.map } };
+  flash(gl.handle ? 'Gloss saved.' : 'Downloaded a copy of ' + gl.name + '. Your original file was not changed.');
+  return true;
+}
+function takeGl(raw, name, h){
+  const r = parseGloss(raw, name);
+  if (!r){ alert('I could not find the gloss list in that file. It needs a Strong’s number (G976 or 976) with one English word for each entry, as JSON.'); return false; }
+  gl = { ...r, name, handle: h || null, raw, orig: { ...r.map } };
+  $('n-gl').textContent = name + ' (' + Object.keys(r.map).length + ' words, loaded ' + new Date().toLocaleTimeString() + ')';
+  return true;
+}
+
+/* ================= opening files ================= */
+async function takeCh(f, h){
+  if (html && chDirty() && !confirm('Discard unsaved verse changes?')) return;
+  const text = await f.text();
+  const before = [html, htmlName, handle, chaps];
+  html = text; htmlName = f.name; handle = h || null; parseHtml();
+  if (!chaps.length){ [html, htmlName, handle, chaps] = before; alert('No chapters found in that file.'); return; }
+  $('n-ch').textContent = f.name;
+  ['book', 'chap', 'verse', 'prev', 'next', 'todo'].forEach(id => $(id).disabled = false);
+  go(chaps[0]);
+}
+async function take(kind, f, h){
+  const raw = await f.text();
+  if (kind === 'ch') return takeCh(f, h);
+  if (kind === 'js'){ if (jKeys().length && !confirm('Discard unsaved JSON changes?')) return; if (takeJs(raw, f.name, h)) v ? show() : refresh(); }
+  if (kind === 'gl'){ if (glKeys().length && !confirm('Discard unsaved gloss changes?')) return; if (takeGl(raw, f.name, h)) v ? show() : refresh(); }
+}
+const TYPES = {
+  gl: [{ description: 'Gloss file', accept: { 'application/json': ['.json'], 'text/html': ['.html', '.htm'] } }],
+  js: [{ description: 'Greek JSON', accept: { 'application/json': ['.json'] } }],
+  ch: [{ description: 'NT all chapters', accept: { 'text/html': ['.html', '.htm'] } }]
+};
+async function browse(kind){
+  if (window.showOpenFilePicker){
+    try { const [h] = await window.showOpenFilePicker({ types: TYPES[kind] }); return take(kind, await h.getFile(), h); }
+    catch (e){ if (e.name === 'AbortError') return; }
+  }
+  $('f-' + kind).click();
+}
+async function route(f){           /* dropped files: work out which one it is */
+  const raw = await f.text();
+  if (/\.json$/i.test(f.name)) return take(/"NTGreekWords"/.test(raw.slice(0, 2000)) || /"NTGreekWords"/.test(raw) ? 'js' : 'gl', f);
+  return take(/class="ntg-ch"/.test(raw) ? 'ch' : 'gl', f);
+}
+async function saveAll(){
+  if (!await saveGl()) return; if (!await saveJs()) return; if (!await saveCh()) return;
+  flash('Everything saved.'); refresh();
+}
+
+/* ================= wiring ================= */
+['gl', 'js', 'ch'].forEach(k => {
+  $('b-' + k).onclick = () => browse(k);
+  $('f-' + k).onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (f) await take(k, f); };
+});
+$('s-gl').onclick = async () => { if (await saveGl()) refresh(); };
+$('s-js').onclick = async () => { if (await saveJs()) refresh(); };
+$('s-ch').onclick = saveCh;
+$('saveall').onclick = saveAll;
+$('undo').onclick = () => { const u = undos.pop(); if (u){ u(); lastTyped = null; show(); } };
+$('book').onchange = e => go(live().find(c => c.book === e.target.value));
+$('chap').onchange = e => go(chaps.find(c => c.i === +e.target.value));
+$('verse').onchange = e => go(ch, ch.verses[+e.target.value]);
+$('prev').onclick = () => step(-1);
+$('next').onclick = () => step(1);
+$('todo').onclick = nextTodo;
+$('box').oninput = e => change(e.target.value, true);
+['keyup', 'mouseup', 'select', 'blur', 'input'].forEach(n => $('box').addEventListener(n, e => sel = [e.target.selectionStart, e.target.selectionEnd]));
+$('box').onkeydown = e => { if (e.key === 'Enter') e.preventDefault(); };
+$('box').onscroll = () => $('marks').scrollTop = $('box').scrollTop;
+$('reset').onclick = () => change(v.orig);
+
+/* typing in the gloss or JSON boxes */
+document.addEventListener('input', e => {
+  const t = e.target; if (!t.dataset || !t.dataset.kind) return;
+  const g = t.dataset.g;
+  if (t.dataset.kind === 'je'){                              /* whole-entry box: only checked while typing, applied on leaving the box */
+    const r = parseEntry(t.value, g), row = t.closest('.jrow');
+    row.classList.toggle('bad', !!r.err);
+    row.querySelector('.jmsg').textContent = r.err || r.warn || '';
+    return;
+  }
+  const okVal = t.value.trim() && !/[\]\[]/.test(t.value);
+  if (t.dataset.kind === 'gl') gl.map[g] = t.value;
+  else if (t.dataset.kind === 'sf'){ if (okVal) setJ(g, t.value.trim()); }
+  else if (okVal) setL(g, t.value.trim());
+  flash(''); refresh();
+});
+$('j-all').addEventListener('input', () => { $('j-all').dataset.dirty = '1'; $('j-msg').textContent = 'Edited. Not applied yet.'; });
+$('j-scope').onchange = () => { $('j-all').dataset.dirty = ''; $('j-msg').textContent = ''; syncAll(); };
+$('j-copy').onclick = () => {
+  const have = boxIds();
+  copyText(have.map(entryText).join('\n')).then(() => { $('j-msg').textContent = 'Copied ' + have.length + ' entries.'; });
+};
+$('j-apply').onclick = () => {
+  const ta = $('j-all'), r = parseMany(ta.value);
+  let upd = 0, same0 = 0; const problems = r.errs.slice();
+  r.out.forEach(o => {
+    if (!master.NTGreekWords[o.g]){ problems.push(o.g + ': not in the Greek JSON file, so it was skipped'); return; }
+    if (JSON.stringify(o.a) === JSON.stringify(master.NTGreekWords[o.g])){ same0++; return; }
+    setEntry(o.g, o.a); upd++;
+    if (o.warn) problems.push(o.g + ': ' + o.warn);
+  });
+  if (!r.out.length && !r.errs.length) problems.push('No entries found. Each one looks like "G1080": ["…","…","…","…"]');
+  ta.dataset.dirty = '';
+  refresh();
+  $('j-msg').textContent = 'Updated ' + upd + ', already the same ' + same0 + (problems.length ? '. Check: ' + problems.join(' | ') : '.');
+};
+document.addEventListener('change', e => {                        /* a whole-entry box was edited or pasted into, then left */
+  const t = e.target; if (!t.dataset || t.dataset.kind !== 'je') return;
+  const r = parseEntry(t.value, t.dataset.g);
+  if (r.err){ const row = t.closest('.jrow'); row.classList.add('bad'); row.querySelector('.jmsg').textContent = r.err + ' Nothing was changed.'; return; }
+  setEntry(t.dataset.g, r.a); flash(r.warn || ''); refresh();
+});
+document.addEventListener('focusout', e => {                    /* a JSON box left empty goes back to its word */
+  const t = e.target; if (t.dataset && (t.dataset.kind === 'js' || t.dataset.kind === 'sf') && !t.value.trim()) refresh();
+});
+document.addEventListener('click', e => {
+  const b = e.target.closest('button[data-act]');
+  if (b){
+    const g = b.dataset.g, a = b.dataset.act;
+    if (a === 'copyJ'){ copyText(entryText(g)).then(() => flash('Copied ' + g + '.')); return; }
+    if (a === 'toGloss'){ gl.map[g] = lWord(g); }
+    if (a === 'toJson'){ setL(g, glWord(g)); }
+    if (a === 'undoGl'){ gl.map[g] = gl.orig[g] || ''; }
+    if (a === 'undoJs'){ const o = jbase[g]; if (o){ master.NTGreekWords[g] = o.slice(); delete jbase[g]; } }
+    flash(''); refresh(); return;
+  }
+  if (e.target.closest('input')) return;
+  const c = e.target.closest('.col'); if (!c || !v) return;
+  lit = +c.dataset.i;
+  if (sel && sel[0] !== sel[1]){ place(c.dataset.g); sel = null; }
+  else { const r = matches(ch, v)[lit]; paint(matches(ch, v)); flash(r && !r.at && !r.joined ? 'Not in the verse. Select the English word to replace, then click again.' : ''); }
+});
+new ResizeObserver(() => { if (v && v.text != null) paint(matches(ch, v)); }).observe($('box'));
+document.addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's'){ e.preventDefault(); saveAll(); } });
+addEventListener('beforeunload', e => { if (anyDirty()){ e.preventDefault(); e.returnValue = ''; } });
+document.addEventListener('dragover', e => e.preventDefault());
+document.addEventListener('drop', async e => { e.preventDefault(); for (const f of e.dataTransfer.files) await route(f); });
+refresh();
+</script>
+</body>
+</html>

@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>Strong's tagger v2</title>
+<style>
+body{background:#000;color:#eee;font-family:Georgia,serif;max-width:900px;margin:20px auto;padding:0 12px}
+input{background:#111;color:#eee;border:1px solid #555;padding:4px}
+button{margin:3px;padding:6px 10px;cursor:pointer}
+mark{background:#c90;color:#000;padding:0 2px}
+#box{border:1px solid #333;padding:10px;margin:10px 0;line-height:1.6;font-size:18px}
+#info{color:#c90;margin:8px 0}
+</style></head><body>
+<h3>Strong's tagger v2</h3>
+<p>1. Choose your NT file: <input type="file" id="f" accept=".html,.htm,.txt"></p>
+<p>2. Words (comma): <input id="word" value="life,lives" size="20"><br>
+Numbers (comma, optional label after a space): <input id="nums" value="G2222 zoe, G5590 psuche, G979 bios" size="55">
+<button onclick="begin()">Start</button></p>
+<p>Keys: 1-9 = tag with that number, 0 = skip, U = undo. Only verse text is searched, never links, images or code.</p>
+<div id="info"></div>
+<div id="box"></div>
+<p><button onclick="save()">Download tagged file</button></p>
+<script>
+var text = "", pos = 0, cur = null, hist = [], total = 0, done = 0, fname = "NT-tagged.html";
+
+document.getElementById("f").onchange = function(e){
+  var file = e.target.files[0]; if(!file) return;
+  fname = file.name.replace(/(\.\w+)$/, "-tagged$1");
+  var r = new FileReader();
+  r.onload = function(){
+    text = r.result;
+    document.getElementById("info").textContent = "Loaded " + Math.round(text.length / 1024) + " KB. Now press Start.";
+  };
+  r.readAsText(file);
+};
+
+function esc(s){ return s.replace(/&/g,"&amp;").replace(/</g,"&lt;"); }
+
+function items(){
+  return document.getElementById("nums").value.split(",").map(function(x){
+    x = x.trim(); var i = x.indexOf(" ");
+    return i < 0 ? {n:x, l:""} : {n:x.slice(0,i), l:x.slice(i+1)};
+  }).filter(function(o){ return o.n; });
+}
+
+function makeRe(){
+  var w = document.getElementById("word").value.split(",").map(function(x){
+    return x.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  }).filter(Boolean);
+  return new RegExp("\\b(?:" + w.join("|") + ")\\b(?!\\{G\\d+\\})", "gi");
+}
+
+// true only if index i is inside <div class="ntg-text"> and not inside an HTML tag
+function inText(i){
+  var o = text.lastIndexOf('<div class="ntg-text">', i);
+  if(o < 0) return false;
+  if(text.lastIndexOf("</div>", i) > o) return false;
+  return text.lastIndexOf("<", i) <= text.lastIndexOf(">", i);
+}
+
+function find(from){
+  var re = makeRe(); re.lastIndex = from; var m;
+  while((m = re.exec(text))){ if(inText(m.index)) return m; }
+  return null;
+}
+
+function countAll(){
+  var re = makeRe(), n = 0, m;
+  while((m = re.exec(text))){ if(inText(m.index)) n++; }
+  return n;
+}
+
+function between(marker, i){
+  var s = text.lastIndexOf(marker, i); if(s < 0) return "";
+  s += marker.length;
+  return text.slice(s, text.indexOf("<", s)).trim();
+}
+
+function ref(i){
+  var b = between('<div class="ntg-book">', i);
+  var c = between('<div class="ntg-chapter">', i).replace("Chapter ", "");
+  var v = between("<sup>", i);
+  return b + " " + c + ":" + v;
+}
+
+function clean(s){ return s.replace(/<[^>]*>/g, "").replace(/^[^<]*>/, "").replace(/<[^>]*$/, ""); }
+
+function begin(){
+  if(!text){ alert("Choose your NT file first."); return; }
+  pos = 0; hist = []; done = 0;
+  total = countAll();
+  next();
+}
+
+function next(){
+  var box = document.getElementById("box"), info = document.getElementById("info");
+  cur = find(pos);
+  if(!cur){ box.innerHTML = "Finished. Download your file below."; info.textContent = "No more untagged matches."; return; }
+  var end = cur.index + cur[0].length;
+  var a = Math.max(0, cur.index - 160), b = Math.min(text.length, end + 160);
+  var html = esc(clean(text.slice(a, cur.index))) + "<mark>" + esc(cur[0]) + "</mark>" + esc(clean(text.slice(end, b)));
+  html += "<br>";
+  items().forEach(function(it, i){
+    html += "<button onclick=\"tag(" + i + ")\">" + (i+1) + " : " + esc(it.n + (it.l ? " " + it.l : "")) + "</button>";
+  });
+  html += "<button onclick=\"skip()\">0 : skip</button><button onclick=\"undo()\">U : undo</button>";
+  box.innerHTML = html;
+  info.textContent = ref(cur.index) + "   (" + (done + 1) + " of " + total + ")";
+}
+
+function tag(i){
+  var it = items()[i]; if(!cur || !it) return;
+  var end = cur.index + cur[0].length, t = "{" + it.n + "}";
+  hist.push({at:end, len:t.length, pos:pos, done:done});
+  text = text.slice(0, end) + t + text.slice(end);
+  pos = end + t.length; done++;
+  next();
+}
+
+function skip(){
+  if(!cur) return;
+  hist.push({at:-1, pos:pos, done:done});
+  pos = cur.index + cur[0].length; done++;
+  next();
+}
+
+function undo(){
+  if(!hist.length) return;
+  var h = hist.pop();
+  if(h.at >= 0) text = text.slice(0, h.at) + text.slice(h.at + h.len);
+  pos = h.pos; done = h.done;
+  next();
+}
+
+function save(){
+  if(!text) return;
+  var a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([text], {type:"text/html"}));
+  a.download = fname;
+  a.click();
+}
+
+document.addEventListener("keydown", function(e){
+  var t = e.target.tagName;
+  if(t === "TEXTAREA" || t === "INPUT") return;
+  if(e.key === "0") skip();
+  else if(e.key === "u" || e.key === "U") undo();
+  else if(/^[1-9]$/.test(e.key)) tag(parseInt(e.key, 10) - 1);
+});
+</script>
+</body></html>
