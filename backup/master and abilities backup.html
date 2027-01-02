@@ -115,12 +115,15 @@
   box-shadow:0 10px 26px rgba(0,0,0,.65), inset 0 1px 0 rgba(224,184,79,.12);
 }
 .ntg-ch .ntg-book{color:var(--goldtext)!important;font-size:12px;letter-spacing:6px;margin-bottom:10px;text-transform:uppercase;font-weight:bold;text-shadow:0 1px 2px rgba(0,0,0,.8)}
+/* CHANGED: works on a div or an h1 (no top margin, uses the chapter font) */
 .ntg-ch .ntg-chapter{
   color:var(--title)!important;
+  font-family:var(--font)!important;
   font-size:var(--title-size);
   font-weight:bold;
   line-height:1.1;
-  margin-bottom:10px;
+  margin:0 0 10px;
+  padding:0;
   text-shadow:0 2px 0 #000, 0 4px 14px rgba(0,0,0,.7), 0 0 28px rgba(224,184,79,.22);
 }
 .ntg-ch .ntg-subtitle{color:var(--subgold)!important;font-size:20px;font-style:italic;margin-bottom:18px;text-shadow:0 1px 3px rgba(0,0,0,.7)}
@@ -166,7 +169,7 @@
 }
 .ntg-ch .ntg-text p{color:var(--text)!important;margin:0 0 1.1em!important;text-shadow:0 1px 2px rgba(0,0,0,.55)}
 .ntg-ch .ntg-text sup{color:#b88a2e!important;font-size:13px;font-weight:bold;margin-right:6px;text-shadow:0 0 8px rgba(184,138,46,.35)}
-.ntg-ch .ntg-text .jesus{color:var(--red)!important;text-shadow:0 0 10px rgba(192,97,79,.22), 0 1px 2px rgba(0,0,0,.55)}
+.ntg-ch .ntg-text .jesus{color:var(--red)!important}
 .ntg-ch .ntg-text .gk-w{border-bottom:1px dotted var(--gold)!important}
 .ntg-ch .ntg-text .gk-w:hover{background:rgba(201,168,106,.18)!important}
 
@@ -176,10 +179,11 @@
   background:linear-gradient(90deg,rgba(201,168,106,.07),rgba(201,168,106,0) 85%)!important;
 }
 
-/* section subtitles inside the chapter text (GOLD) */
-.ntg-ch .ntg-text p.ntg-heading{
+/* CHANGED: section subtitles inside the chapter text (GOLD) - works on <p> or <h2> */
+.ntg-ch .ntg-text .ntg-heading{
   position:relative;
   color:var(--subgold)!important;
+  font-family:var(--font)!important;
   font-size:15px!important;
   font-weight:bold!important;
   font-style:normal!important;
@@ -194,7 +198,7 @@
   text-shadow:0 0 14px rgba(224,184,79,.3), 0 1px 2px rgba(0,0,0,.8)!important;
 }
 /* DEPTH: small gold ornament centered on the heading line */
-.ntg-ch .ntg-text p.ntg-heading::after{
+.ntg-ch .ntg-text .ntg-heading::after{
   content:"\2726";
   position:absolute;
   left:50%;
@@ -207,7 +211,7 @@
   background:#0a0603;
   text-shadow:0 0 8px rgba(224,184,79,.5);
 }
-.ntg-ch .ntg-text p.ntg-heading:first-child{margin-top:.6em!important}
+.ntg-ch .ntg-text .ntg-heading:first-child{margin-top:.6em!important}
 
 /* red letters in the hero subtitle and key verse box */
 .ntg-ch .ntg-subtitle .jesus{color:var(--red)!important}
@@ -223,8 +227,8 @@
 
 /* BACKUP RULES: work even if the chapter is not inside .ntg-ch */
 html body span.jesus{color:#c0614f!important}
-html body p.ntg-heading,
-html body .ntg-text p.ntg-heading{
+html body .ntg-heading,
+html body .ntg-text .ntg-heading{
   color:#e0b84f!important;
   font-size:15px!important;
   font-weight:bold!important;
@@ -242,7 +246,7 @@ html body .ntg-subtitle{color:#e0b84f!important}
   .ntg-ch .ntg-key{margin:20px 14px 0!important;padding:16px!important}
   .ntg-ch .ntg-text{padding:14px 18px 24px!important}
   .ntg-ch{--title-size:40px;--body-size:17px}
-  .ntg-ch .ntg-text p.ntg-heading{font-size:13px!important;letter-spacing:2px!important}
+  .ntg-ch .ntg-text .ntg-heading{font-size:13px!important;letter-spacing:2px!important}
   .ntg-ch::after{box-shadow:inset 0 0 50px rgba(0,0,0,.6),inset 0 0 0 1px rgba(224,184,79,.14)}
 }
 
@@ -1183,7 +1187,7 @@ import { getFirestore, collection, doc, addDoc, setDoc, updateDoc, deleteDoc, on
     }
 
     // ---------- Strong's numbers open YOUR dictionary (the GitHub file) ----------
-    var DICT_URL = 'https://raw.githubusercontent.com/aw1977g-coder/WAAtranslationNTdatacenter/main/waa%20greek%20dictionary.json';
+    var DICT_URL = 'https://raw.githubusercontent.com/aw1977g-coder/WAAtranslationNTdatacenter/main/waa-greek-dictionary.json';
     var dict = null, dictLoading = false, dictWaiters = [];
 
     function loadDict(cb) {
@@ -1349,42 +1353,156 @@ import { getFirestore, collection, doc, addDoc, setDoc, updateDoc, deleteDoc, on
         node.parentNode.replaceChild(frag, node);
       });
 
-      var cursor = 0;
-      var pending = [];   // Greek words waiting to attach to the next matched English word
-      greek.forEach(function (raw) {
+      // ORDER-FREE MATCHING
+      // The JSON lists the words in Greek order, but the English reads in natural English order.
+      // So every entry may match ANYWHERE in the verse. Order is only used as a tie-breaker.
+      var claimed = [];
+      var COMMON = {}, LEAD = {};
+      ('the a an and of in to he his him she her it its they them their that who whom whose was were is are be been ' +
+       'for with but not by from on at as i we you your our my me us this these those so then or nor if into out up ' +
+       'upon shall will had has have did do which what').split(' ').forEach(function (w) { COMMON[w] = 1; });
+      'the a an and but for so then or nor if'.split(' ').forEach(function (w) { LEAD[w] = 1; });
+
+      // Regular endings only (says, saying, sons). Other wording goes on the JSON entry, after the gloss.
+      function regularForm(t, k) {
+        if (t.length < 3 || k.length <= t.length - 1) return false;
+        var stems = [t];
+        if (/e$/.test(t)) stems.push(t.slice(0, -1));
+        if (/y$/.test(t)) stems.push(t.slice(0, -1) + 'i');
+        if (/[^aeiou][aeiou][^aeiouwxy]$/.test(t)) stems.push(t + t.slice(-1));
+        var sfx = ['', 's', 'es', 'ed', 'd', 'ing', 'er', 'ers', 'ly', 'en', 'n', 'ness'];
+        for (var a = 0; a < stems.length; a++)
+          for (var b = 0; b < sfx.length; b++)
+            if (k === stems[a] + sfx[b]) return true;
+        return false;
+      }
+      function fits(t, k) {
+        return same(t, k) || regularForm(t, k);
+      }
+
+      var ents = greek.map(function (raw) {
         var g = normEntry(raw);
-        var toks = g.en.split(/\s+/).map(norm).filter(function (t) { return t; });
+        var toks = g.en.split(/[\s\/]+/).map(norm).filter(function (t) { return t; });
+        // Variations: anything after the 4th item in the entry
+        var extra = Array.isArray(raw) ? raw.slice(4) : [].concat(raw.v || []);
+        var alts = extra.join(',').split(/[,\/|]/).map(function (s) {
+          return s.split(/\s+/).map(norm).filter(function (t) { return t; });
+        }).filter(function (a) { return a.length; });
+        return {
+          g: g, toks: toks, alts: alts, hits: null,
+          late: toks.length > 0 && toks.every(function (t) { return COMMON[t]; }),
+          lead: isArticle(g) || (toks.length > 0 && toks.every(function (t) { return LEAD[t]; }))
+        };
+      });
 
-        // Blank English word: attach to the next entry on purpose
-        if (!toks.length) {
-          pending = pending.concat(g.words);
-          return;
+      function isMatch(e, i) {
+        return !claimed[i] && e.toks.some(function (t) { return fits(t, words[i].key); });
+      }
+      // Nearest unclaimed match: first look ahead from 'from' (short window), then anywhere in the verse
+      function findNear(e, from, ahead) {
+        var i, lim = Math.min(words.length, from + ahead);
+        for (i = Math.max(from, 0); i < lim; i++) if (isMatch(e, i)) return i;
+        var best = -1, bd = 1e9;
+        for (i = 0; i < words.length; i++) {
+          if (isMatch(e, i)) { var d = Math.abs(i - from); if (d < bd) { bd = d; best = i; } }
         }
-
-        var found = -1;
-        for (var i = cursor; i < Math.min(words.length, cursor + 8); i++) {
-          if (toks.some(function (t) { return same(t, words[i].key); })) { found = i; break; }
+        return best;
+      }
+      function findBefore(e, anchor) {
+        for (var i = anchor - 1; i >= Math.max(0, anchor - 4); i--) if (isMatch(e, i)) return i;
+        return findNear(e, anchor - 1, 0);
+      }
+      function claim(e, start) {
+        var hits = [start];
+        // Multi-word English (e.g. "give ear"): also take the next words that match
+        if (e.toks.length > 1) {
+          var j = start + 1;
+          while (j < words.length && hits.length < e.toks.length && isMatch(e, j)) { hits.push(j); j++; }
         }
+        e.hits = hits;
+        hits.forEach(function (i) { claimed[i] = true; });
+      }
 
-        if (found > -1) {
+      // Pass 0: exact wording first ("#2" = second time it appears in the verse)
+      ents.filter(function (e) {
+        var m = e.g.en.match(/#(\d+)/);
+        e.nth = m ? Number(m[1]) : 0;
+        return e.toks.length && (!e.late || e.nth || e.toks.length > 1);
+      }).sort(function (a, b) {
+        return (b.nth ? 1 : 0) - (a.nth ? 1 : 0) || b.toks.length - a.toks.length;
+      }).forEach(function (e) {
+        var seen = 0;
+        for (var i = 0; i + e.toks.length <= words.length; i++) {
+          var exact = e.toks.every(function (t, j) { return words[i + j].key === t; });
+          if (!exact) continue;
+          seen++;
+          if (e.nth && seen !== e.nth) continue;
+          if (e.toks.some(function (t, j) { return claimed[i + j]; })) continue;
+          e.hits = e.toks.map(function (t, j) { claimed[i + j] = true; return i + j; });
+          break;
+        }
+      });
+
+      // Pass 1: meaningful words first, wherever they sit in the English
+      var cursor = 0;
+      ents.forEach(function (e) {
+        if (e.hits) { cursor = Math.max(cursor, e.hits[e.hits.length - 1] + 1); return; }
+        if (!e.toks.length || e.late) return;
+        var f = findNear(e, cursor, 8);
+        if (f < 0) return;
+        claim(e, f);
+        var end = e.hits[e.hits.length - 1];
+        if (end + 1 > cursor) cursor = end + 1;
+      });
+
+      // Pass 2: small words (the, and, of, he...) go next to their neighbours
+      ents.forEach(function (e, k) {
+        if (e.hits || !e.toks.length || !e.late) return;
+        var f = -1, i;
+        if (e.lead) {
+          for (i = k + 1; i < ents.length; i++) if (ents[i].hits) { f = findBefore(e, ents[i].hits[0]); break; }
+        }
+        if (f < 0) {
+          var from = 0;
+          for (i = k - 1; i >= 0; i--) if (ents[i].hits) { from = ents[i].hits[ents[i].hits.length - 1] + 1; break; }
+          f = findNear(e, from, 8);
+        }
+        if (f > -1) claim(e, f);
+      });
+
+      // Pass 3: entries still unmatched try their own variations
+      var last = -1;
+      ents.forEach(function (e) {
+        if (e.hits) { last = e.hits[e.hits.length - 1]; return; }
+        var best = null, bd = 1e9;
+        e.alts.forEach(function (form) {
+          for (var i = 0; i + form.length <= words.length; i++) {
+            var ok = form.every(function (t, j) { return !claimed[i + j] && fits(t, words[i + j].key); });
+            if (!ok) continue;
+            var d = Math.abs(i - (last + 1));
+            if (d < bd) { bd = d; best = form.map(function (t, j) { return i + j; }); }
+          }
+        });
+        if (!best) return;
+        e.hits = best;
+        best.forEach(function (i) { claimed[i] = true; });
+        last = best[best.length - 1];
+      });
+
+      // Wrap the matches. Greek words with no English of their own attach to the next matched word.
+      var pending = [];
+      ents.forEach(function (e) {
+        var g = e.g;
+        if (!e.toks.length && !e.hits) { pending = pending.concat(g.words); return; }
+        if (e.hits) {
           g.words = pending.concat(g.words);
           pending = [];
-
-          // Multi-word English (e.g. "give ear"): also take the next words that match
-          var hits = [found];
-          if (toks.length > 1) {
-            var j = found + 1;
-            while (j < words.length && hits.length < toks.length &&
-                   toks.some(function (t) { return same(t, words[j].key); })) {
-              hits.push(j);
-              j++;
-            }
-          }
-
+          var hits = e.hits.slice().sort(function (x, y) { return x - y; });
           var firstEl = words[hits[0]].el;
           var lastEl = words[hits[hits.length - 1]].el;
+          var contiguous = hits.every(function (x, n) { return n === 0 || x === hits[n - 1] + 1; });
 
-          if (hits.length > 1 && firstEl.parentNode === lastEl.parentNode) {
+          if (hits.length > 1 && contiguous && firstEl.parentNode === lastEl.parentNode) {
             // One wrapper around all matched words AND the spaces between them = one underline
             var wrapEl = document.createElement('span');
             wrapEl.className = 'gk-w';
@@ -1398,15 +1516,12 @@ import { getFirestore, collection, doc, addDoc, setDoc, updateDoc, deleteDoc, on
               node = next;
             }
           } else {
-            // Single word (or words split across different tags): mark each one
             hits.forEach(function (idx) {
               words[idx].el.className = 'gk-w';
               words[idx].el.onclick = function () { show(this, g); };
             });
           }
-          cursor = hits[hits.length - 1] + 1;
         } else if (isArticle(g)) {
-          // Article with no English word: attach to the next Greek word
           pending = pending.concat(g.words);
         }
       });
@@ -1543,3 +1658,4 @@ import { getFirestore, collection, doc, addDoc, setDoc, updateDoc, deleteDoc, on
   }
 })();
 </script>
+
